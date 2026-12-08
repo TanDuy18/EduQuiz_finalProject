@@ -27,7 +27,6 @@ const kSubjectStyles = {
     tile: Color(0xFF73E1FF),
     icon: Icons.calculate_rounded,
     iconColor: Color(0xFF2C7BE5),
-    asset: 'assets/images/exams/math.png',
   ),
   'Ngữ văn': SubjectStyle(
     chip: Color(0xFFFFDA72),
@@ -49,7 +48,6 @@ const kSubjectStyles = {
     tile: Color(0xFFCFF5C8),
     icon: Icons.bolt_rounded,
     iconColor: Color(0xFF126900),
-    asset: 'assets/images/exams/atom.png',
   ),
   'Ngoại ngữ': SubjectStyle(
     chip: Color(0xFFDFA7FF),
@@ -65,10 +63,49 @@ const kSubjectStyles = {
     icon: Icons.account_balance_rounded,
     iconColor: Color(0xFF77035E),
   ),
+  'Tin học': SubjectStyle(
+    chip: Color(0xFFBFDBFE),
+    chipText: Color(0xFF1E3A8A),
+    tile: Color(0xFFDBEAFE),
+    icon: Icons.computer_rounded,
+    iconColor: Color(0xFF1D4ED8),
+  ),
+  'Sinh học': SubjectStyle(
+    chip: Color(0xFF6EE7B7),
+    chipText: Color(0xFF065F46),
+    tile: Color(0xFFD1FAE5),
+    icon: Icons.biotech_rounded,
+    iconColor: Color(0xFF047857),
+  ),
 };
+const kDefaultSubjectStyle = SubjectStyle(
+  chip: Color(0xFFE5E7EB),
+  chipText: Color(0xFF374151),
+  tile: Color(0xFFE5E7EB),
+  icon: Icons.menu_book_rounded,
+  iconColor: Color(0xFF6B7280),
+);
+
+String normalizeSubject(String raw) {
+  var s = raw.trim().replaceAll(RegExp(r'\s*\d+$'), ''); // bỏ số lớp ở cuối
+  s = s
+      .replaceAll('lí', 'lý')
+      .replaceAll('Lí', 'Lý')
+      .replaceAll('óa', 'oá')
+      .replaceAll('Óa', 'Oá');
+  final lower = s.toLowerCase();
+  if (lower.startsWith('tiếng anh') || lower.startsWith('ngoại ngữ')) {
+    return 'Ngoại ngữ';
+  }
+  return s;
+}
+
+SubjectStyle styleForSubject(String raw) =>
+    kSubjectStyles[normalizeSubject(raw)] ?? kDefaultSubjectStyle;
 
 class ExamItem {
   const ExamItem({
+    required this.id,
     required this.title,
     required this.subject,
     required this.questions,
@@ -77,8 +114,10 @@ class ExamItem {
     required this.ratingCount,
     required this.plays,
     this.popular = false,
+    this.visibility = 'PUBLIC', // PRIVATE / PUBLIC / ASSIGNED
+    this.status = 'PUBLISHED', // DRAFT / PUBLISHED / ...
   });
-
+  final int id;
   final String title;
   final String subject;
   final int questions;
@@ -87,6 +126,8 @@ class ExamItem {
   final String ratingCount; // ví dụ '1.2k'
   final String plays; // ví dụ '12,4k'
   final bool popular;
+  final String visibility;
+  final String status;
 }
 
 class ExamCard extends StatelessWidget {
@@ -121,7 +162,7 @@ class ExamCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = kSubjectStyles[exam.subject] ?? kSubjectStyles['Toán']!;
+    final style = styleForSubject(exam.subject);
 
     return SizedBox(
       height: 118,
@@ -160,6 +201,7 @@ class ExamCard extends StatelessWidget {
                         children: [
                           Wrap(
                             spacing: 7,
+                            runSpacing: 4,
                             children: [
                               _pill(exam.subject, style.chip, style.chipText),
                               if (exam.popular)
@@ -167,6 +209,24 @@ class ExamCard extends StatelessWidget {
                                   'Phổ biến',
                                   const Color(0xFFFFC973),
                                   const Color(0xFF865301),
+                                ),
+                              if (exam.visibility == 'PRIVATE')
+                                _pill(
+                                  'Riêng tư',
+                                  const Color(0xFFE5E7EB),
+                                  const Color(0xFF374151),
+                                ),
+                              if (exam.visibility == 'ASSIGNED')
+                                _pill(
+                                  'Được giao',
+                                  const Color(0xFFC4B5FD),
+                                  const Color(0xFF3B1E8F),
+                                ),
+                              if (exam.status == 'DRAFT')
+                                _pill(
+                                  'Nháp',
+                                  const Color(0xFFFEF3C7),
+                                  const Color(0xFF92400E),
                                 ),
                             ],
                           ),

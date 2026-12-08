@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import project.backend.enums.QuizMode;
 import project.backend.enums.QuizStatus;
 import project.backend.enums.QuizVisibility;
 
@@ -29,29 +30,37 @@ public class Quiz {
     private Long id;
 
     @Column(nullable = false)
-    private String title;
+    private String title; // Tên đề thi
 
     @Column(name = "description")
-    private String description;
+    private String description; // Mô tả đề
 
     @Column(name = "thumbnail_URL")
-    private String thumbnailURL;
+    private String thumbnailURL; // Hình nền đề thi
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "created_by", nullable = false)
-    private User user;
+    private User user; // Quan hệ về sỡ hữu
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private QuizVisibility quizVisibility = QuizVisibility.PRIVATE;
+    private QuizVisibility quizVisibility = QuizVisibility.PRIVATE; // Tình trạng của nó 
+    
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private QuizMode quizMode = QuizMode.PRACTICE;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "subject_id", nullable = false)
-    private Subject subject;
+    private Subject subject; // Đề này thuộc về môn nào
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private QuizStatus quizStatus = QuizStatus.DRAFT;
+    private QuizStatus quizStatus = QuizStatus.DRAFT; // Tình trạng bên phía Giảng viên
+
+
+    @Column(nullable = true)
+    private String accessCode; 
 
     @Column(name = "duration_minutes")
     private Integer durationMinutes = 45; // thời gian làm bài (phút)
