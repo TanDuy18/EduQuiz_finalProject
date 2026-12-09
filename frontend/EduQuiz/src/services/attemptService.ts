@@ -13,6 +13,7 @@ import type {
 import type { QuestionExamDto, QuestionRecord, QuizMode } from "../types/quiz";
 import { apiFetch, tokenStore } from "../utils/api";
 import type { IAttemptService } from "./contracts/IAttemptService";
+import { quizService } from "./quizService";
 import { idbEngine } from "./storage/indexedDbEngine";
 import { prefsStorage } from "./storage/prefsStorage";
 
@@ -122,7 +123,7 @@ export const attemptService: IAttemptService = {
     mode: QuizMode | "RETRY_WRONG" | "PROCTORED" = "PRACTICE",
     questionIdsFilter?: string[],
   ): Promise<QuizExamSessionDto> {
-    const quiz = await idbEngine.getById("quizzes", quizId);
+    const quiz = (await idbEngine.getById("quizzes", quizId)) ?? (await quizService.getQuizById(quizId));
     if (!quiz) throw new Error("Không tìm thấy đề thi");
 
     let allQuestions = await idbEngine.getByIndex("questions", "by_quizId", quizId);

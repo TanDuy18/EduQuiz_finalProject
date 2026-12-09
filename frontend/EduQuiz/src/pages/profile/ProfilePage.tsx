@@ -191,13 +191,13 @@ export default function ProfilePage() {
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <CheckCircle2 size={15} color="var(--eq-status-success-border)" />
             <span>
-              <strong>Đang nối API thật:</strong> Auth (<code>/auth/google</code>, <code>/auth/login</code>, <code>/auth/refresh</code>, <code>/auth/logout</code>, <code>/auth/me</code>) &amp; <code>GET /attempts/in-progress</code>
+              <strong>Đang nối API thật:</strong> Auth (<code>/auth/google</code>, <code>/auth/login</code>, <code>/auth/refresh</code>, <code>/auth/logout</code>, <code>/auth/me</code>), <code>GET /quizzes</code>, <code>GET /quizzes/:id</code> &amp; <code>GET /attempts/in-progress</code>
             </span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <Database size={15} color="var(--eq-primary-action)" />
             <span>
-              <strong>Tạm dùng IndexedDB (chờ Backend bổ sung Controller):</strong> Danh sách đề thi, Tạo đề, Chấm điểm/Lịch sử, Admin &amp; Giám sát AI
+              <strong>Tạm dùng IndexedDB (chờ Backend bổ sung Controller):</strong> Tạo/Sửa đề, Câu hỏi &amp; Chấm điểm, Admin &amp; Giám sát AI
             </span>
           </div>
         </div>
