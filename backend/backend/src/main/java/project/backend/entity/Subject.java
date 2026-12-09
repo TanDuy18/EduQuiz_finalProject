@@ -41,7 +41,6 @@ public class Subject {
     @JoinColumn(name = "education_level_id", nullable = false)
     private EducationLevel level;
 
-    @Enumerated(EnumType.STRING) // phải là STRING, không dùng ORDINAL
-    @Column(name = "subject_group", length = 30)
-    private SubjectGroup subjectGroup;
+    @Column(name = "subject_group")
+    private String subjectGroup;
 }
