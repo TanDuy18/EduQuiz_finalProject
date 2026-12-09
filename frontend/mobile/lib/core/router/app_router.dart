@@ -1,11 +1,13 @@
 import 'package:go_router/go_router.dart';
-import '../../features/auth/presentation/login_page.dart';
 
+import 'package:flutter/material.dart';
+import '../../features/auth/presentation/login_page.dart';
 import 'package:eduquiz/features/auth/presentation/splash_page.dart';
 import 'package:eduquiz/features/onboarding/presentation/onboarding_page.dart';
 import 'package:eduquiz/features/home/presentation/home_page.dart';
-import 'package:eduquiz/features/exam/presentation/exams_page.dart';
-
+import 'package:eduquiz/features/exam/presentation/exam_page.dart';
+import 'package:eduquiz/features/exam/presentation/exam_detail_page.dart';
+import 'package:eduquiz/features/exam/widgets/exam_card.dart'; // cần cho ExamItem
 
 final appRouter = GoRouter(
   initialLocation: '/splash', // trước đây có thể là '/onboarding' hoặc '/login'
@@ -15,6 +17,22 @@ final appRouter = GoRouter(
     GoRoute(path: '/login', builder: (_, __) => const LoginPage()),
     GoRoute(path: '/home', builder: (_, __) => const HomePage()),
     GoRoute(path: '/exam', builder: (_, __) => const ExamsPage()),
-    // ... các route cũ của bạn (/home, ...)
+    // Phải đặt TRƯỚC '/exams/:id', nếu không 'mine' bị hiểu là một id.
+    GoRoute(
+      path: '/exams/:id',
+      builder: (context, state) {
+        final id = int.tryParse(state.pathParameters['id'] ?? '');
+        if (id == null) {
+          return const Scaffold(
+            body: Center(child: Text('Đường dẫn không hợp lệ')),
+          );
+        }
+        final extra = state.extra;
+        return ExamDetailPage(
+          examId: id,
+          initial: extra is ExamItem ? extra : null,
+        );
+      },
+    ),
   ],
 );

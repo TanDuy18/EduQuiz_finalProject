@@ -124,7 +124,7 @@ final dioProvider = Provider<Dio>((ref) {
         requestHeader: false,
         requestBody: false,
         responseHeader: false,
-        responseBody: false,
+        responseBody: true,
       ),
     );
   }

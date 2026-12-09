@@ -22,39 +22,90 @@ class SubjectStyle {
 
 const kSubjectStyles = {
   'Toán': SubjectStyle(
-    chip: Color(0xFF73E1FF), chipText: Color(0xFF024759),
-    tile: Color(0xFF73E1FF), icon: Icons.calculate_rounded,
-    iconColor: Color(0xFF2C7BE5), asset: 'assets/images/exams/math.png',
+    chip: Color(0xFF73E1FF),
+    chipText: Color(0xFF024759),
+    tile: Color(0xFF73E1FF),
+    icon: Icons.calculate_rounded,
+    iconColor: Color(0xFF2C7BE5),
   ),
   'Ngữ văn': SubjectStyle(
-    chip: Color(0xFFFFDA72), chipText: Color(0xFF816300),
-    tile: Color(0xFFFFF1B8), icon: Icons.history_edu_rounded,
+    chip: Color(0xFFFFDA72),
+    chipText: Color(0xFF816300),
+    tile: Color(0xFFFFF1B8),
+    icon: Icons.history_edu_rounded,
     iconColor: Color(0xFFB7791F),
   ),
   'Hoá học': SubjectStyle(
-    chip: Color(0xFFFFA9A9), chipText: Color(0xFFAA0000),
-    tile: Color(0xFFFFD0D6), icon: Icons.science_rounded,
+    chip: Color(0xFFFFA9A9),
+    chipText: Color(0xFFAA0000),
+    tile: Color(0xFFFFD0D6),
+    icon: Icons.science_rounded,
     iconColor: Color(0xFFD9477A),
   ),
   'Vật lý': SubjectStyle(
-    chip: Color(0xFFA8FB97), chipText: Color(0xFF126900),
-    tile: Color(0xFFCFF5C8), icon: Icons.bolt_rounded,
-    iconColor: Color(0xFF126900), asset: 'assets/images/exams/atom.png',
+    chip: Color(0xFFA8FB97),
+    chipText: Color(0xFF126900),
+    tile: Color(0xFFCFF5C8),
+    icon: Icons.bolt_rounded,
+    iconColor: Color(0xFF126900),
   ),
   'Ngoại ngữ': SubjectStyle(
-    chip: Color(0xFFDFA7FF), chipText: Color(0xFF661596),
-    tile: Color(0xFFEBD4FF), icon: Icons.public_rounded,
+    chip: Color(0xFFDFA7FF),
+    chipText: Color(0xFF661596),
+    tile: Color(0xFFEBD4FF),
+    icon: Icons.public_rounded,
     iconColor: Color(0xFF661596),
   ),
   'Lịch sử': SubjectStyle(
-    chip: Color(0xFFFF71E0), chipText: Color(0xFF77035E),
-    tile: Color(0xFFFFC9F1), icon: Icons.account_balance_rounded,
+    chip: Color(0xFFFF71E0),
+    chipText: Color(0xFF77035E),
+    tile: Color(0xFFFFC9F1),
+    icon: Icons.account_balance_rounded,
     iconColor: Color(0xFF77035E),
   ),
+  'Tin học': SubjectStyle(
+    chip: Color(0xFFBFDBFE),
+    chipText: Color(0xFF1E3A8A),
+    tile: Color(0xFFDBEAFE),
+    icon: Icons.computer_rounded,
+    iconColor: Color(0xFF1D4ED8),
+  ),
+  'Sinh học': SubjectStyle(
+    chip: Color(0xFF6EE7B7),
+    chipText: Color(0xFF065F46),
+    tile: Color(0xFFD1FAE5),
+    icon: Icons.biotech_rounded,
+    iconColor: Color(0xFF047857),
+  ),
 };
+const kDefaultSubjectStyle = SubjectStyle(
+  chip: Color(0xFFE5E7EB),
+  chipText: Color(0xFF374151),
+  tile: Color(0xFFE5E7EB),
+  icon: Icons.menu_book_rounded,
+  iconColor: Color(0xFF6B7280),
+);
+
+String normalizeSubject(String raw) {
+  var s = raw.trim().replaceAll(RegExp(r'\s*\d+$'), ''); // bỏ số lớp ở cuối
+  s = s
+      .replaceAll('lí', 'lý')
+      .replaceAll('Lí', 'Lý')
+      .replaceAll('óa', 'oá')
+      .replaceAll('Óa', 'Oá');
+  final lower = s.toLowerCase();
+  if (lower.startsWith('tiếng anh') || lower.startsWith('ngoại ngữ')) {
+    return 'Ngoại ngữ';
+  }
+  return s;
+}
+
+SubjectStyle styleForSubject(String raw) =>
+    kSubjectStyles[normalizeSubject(raw)] ?? kDefaultSubjectStyle;
 
 class ExamItem {
   const ExamItem({
+    required this.id,
     required this.title,
     required this.subject,
     required this.questions,
@@ -63,8 +114,10 @@ class ExamItem {
     required this.ratingCount,
     required this.plays,
     this.popular = false,
+    this.visibility = 'PUBLIC', // PRIVATE / PUBLIC / ASSIGNED
+    this.status = 'PUBLISHED', // DRAFT / PUBLISHED / ...
   });
-
+  final int id;
   final String title;
   final String subject;
   final int questions;
@@ -73,6 +126,8 @@ class ExamItem {
   final String ratingCount; // ví dụ '1.2k'
   final String plays; // ví dụ '12,4k'
   final bool popular;
+  final String visibility;
+  final String status;
 }
 
 class ExamCard extends StatelessWidget {
@@ -83,16 +138,16 @@ class ExamCard extends StatelessWidget {
 
   static const _grey = Color(0xFF676767);
 
-  Widget _pill(String text, Color bg, Color fg) => Container(
-        height: 17.6,
-        padding: const EdgeInsets.symmetric(horizontal: 7),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(28),
-        ),
-        child: Text(text, style: AppTheme.body(size: 11, color: fg, height: 1.1)),
-      );
+  Widget _pill(String text, Color bg, Color fg) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(28),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.2),
+      child: Text(text, style: AppTheme.body(size: 12, color: fg, height: 1.2)),
+    ),
+  );
 
   Widget _tileIcon(SubjectStyle s) {
     final fallback = Icon(s.icon, size: 44, color: s.iconColor);
@@ -107,7 +162,7 @@ class ExamCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = kSubjectStyles[exam.subject] ?? kSubjectStyles['Toán']!;
+    final style = styleForSubject(exam.subject);
 
     return SizedBox(
       height: 118,
@@ -146,11 +201,33 @@ class ExamCard extends StatelessWidget {
                         children: [
                           Wrap(
                             spacing: 7,
+                            runSpacing: 4,
                             children: [
                               _pill(exam.subject, style.chip, style.chipText),
                               if (exam.popular)
-                                _pill('Phổ biến', const Color(0xFFFFC973),
-                                    const Color(0xFF865301)),
+                                _pill(
+                                  'Phổ biến',
+                                  const Color(0xFFFFC973),
+                                  const Color(0xFF865301),
+                                ),
+                              if (exam.visibility == 'PRIVATE')
+                                _pill(
+                                  'Riêng tư',
+                                  const Color(0xFFE5E7EB),
+                                  const Color(0xFF374151),
+                                ),
+                              if (exam.visibility == 'ASSIGNED')
+                                _pill(
+                                  'Được giao',
+                                  const Color(0xFFC4B5FD),
+                                  const Color(0xFF3B1E8F),
+                                ),
+                              if (exam.status == 'DRAFT')
+                                _pill(
+                                  'Nháp',
+                                  const Color(0xFFFEF3C7),
+                                  const Color(0xFF92400E),
+                                ),
                             ],
                           ),
                           const SizedBox(height: 9),
@@ -177,8 +254,11 @@ class ExamCard extends StatelessWidget {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.star_rounded,
-                                  size: 14, color: Color(0xFFFFC107)),
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 14,
+                                color: Color(0xFFFFC107),
+                              ),
                               const SizedBox(width: 3),
                               Text.rich(
                                 TextSpan(
@@ -190,7 +270,9 @@ class ExamCard extends StatelessWidget {
                                   children: [
                                     TextSpan(
                                       text: exam.rating,
-                                      style: const TextStyle(color: Colors.black),
+                                      style: const TextStyle(
+                                        color: Colors.black,
+                                      ),
                                     ),
                                     TextSpan(
                                       text:

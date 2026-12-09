@@ -12,7 +12,7 @@ spring:
 
 app: 
   seed: 
-    enabled: false 
+    enabled: false
   google: 
     client-id: 523492188764-iltkgn370virte0sso28gnr81d92au4q.apps.googleusercontent.com
   jwt: 
