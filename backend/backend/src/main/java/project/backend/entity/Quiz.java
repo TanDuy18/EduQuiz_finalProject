@@ -35,17 +35,14 @@ public class Quiz {
     @Column(name = "description")
     private String description; // Mô tả đề
 
-    @Column(name = "thumbnail_URL")
-    private String thumbnailURL; // Hình nền đề thi
-
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "created_by", nullable = false)
     private User user; // Quan hệ về sỡ hữu
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private QuizVisibility quizVisibility = QuizVisibility.PRIVATE; // Tình trạng của nó 
-    
+    private QuizVisibility quizVisibility = QuizVisibility.PRIVATE; // Tình trạng của nó
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private QuizMode quizMode = QuizMode.PRACTICE;
@@ -58,9 +55,8 @@ public class Quiz {
     @Column(nullable = false)
     private QuizStatus quizStatus = QuizStatus.DRAFT; // Tình trạng bên phía Giảng viên
 
-
     @Column(nullable = true)
-    private String accessCode; 
+    private String accessCode;
 
     @Column(name = "duration_minutes")
     private Integer durationMinutes = 45; // thời gian làm bài (phút)
@@ -73,5 +69,10 @@ public class Quiz {
 
     @Column(name = "play_count")
     private Integer playCount = 0; // số lượt làm
+                                   
+    @Column(name = "allow_resume_after_expiry", nullable = false)
+    private boolean allowResumeAfterExpiry = false; // mặc định FALSE = an toàn
 
+    @Column(name = "resume_extra_minutes")
+    private Integer resumeExtraMinutes = 5; // chỉ dùng khi allow = true
 }
