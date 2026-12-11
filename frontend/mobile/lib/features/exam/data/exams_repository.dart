@@ -25,6 +25,26 @@ class ExamPage {
   final int totalElements;
 }
 
+class QuizQuestion {
+  const QuizQuestion({
+    required this.id,
+    required this.text,
+    required this.options,
+    this.multiple = false,
+    this.correctIndex,
+    this.explanation,
+  });
+  final int id;
+  final String text;
+  final List<String> options; // thứ tự A, B, C, D
+  final bool multiple;
+  /// Chỉ số đáp án đúng (0 = A). Server CHỈ gửi khi luyện tập; thi thử thì null.
+  final int? correctIndex;
+
+  /// Lời giải, cũng chỉ có khi luyện tập.
+  final String? explanation;
+}
+
 /// 4800 -> '4,8' (dấu phẩy như thiết kế)
 String _rating(num v) => v.toStringAsFixed(1).replaceAll('.', ',');
 
@@ -70,8 +90,10 @@ class ExamsRepository {
         'size': kExamPageSize,
       },
     );
-    debugPrint('GET /quizzes subject="$subject" q="$keyword" page=$page -> '
-        '${res.statusCode} ${res.data}');
+    debugPrint(
+      'GET /quizzes subject="$subject" q="$keyword" page=$page -> '
+      '${res.statusCode} ${res.data}',
+    );
     final data = res.data as Map<String, dynamic>;
     final items = <ExamItem>[];
     for (var e in data['content']) {

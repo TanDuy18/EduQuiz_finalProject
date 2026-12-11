@@ -4,14 +4,13 @@ import 'package:eduquiz/core/widgets/app_back_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
+import '../data/quiz_play_repository.dart';
 import '../data/exams_repository.dart';
 import '../widgets/exam_card.dart';
 
 enum ExamPlayMode { free, timed, fish }
 
 /// Các mốc thời gian để chọn: đủ giờ của đề, rồi rút ngắn dần (làm tròn 5 phút).
-/// Ví dụ đề 90 phút -> 90, 60, 45, 30. Đề 45 phút -> 45, 30, 25, 15.
 List<int> _timeOptions(int full) {
   if (full <= 5) return [full];
   int r5(num v) => ((v / 5).round() * 5).clamp(5, full).toInt();
@@ -23,17 +22,13 @@ class ExamDetailPage extends ConsumerWidget {
   const ExamDetailPage({super.key, required this.examId, this.initial});
 
   final int examId;
-
-  /// Bản truyền kèm từ danh sách (qua `extra`). Có thì dùng luôn, không gọi server.
   final ExamItem? initial;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Bấm từ danh sách sang: đã có dữ liệu, dùng luôn, không gọi server.
     final fromList = initial;
     if (fromList != null) return _ExamDetailView(exam: fromList);
 
-    // Không có (tải lại trang, mở thẳng link): tải theo id từ server.
     final detail = ref.watch(examDetailProvider(examId));
     final exam = detail.value;
     if (exam != null) return _ExamDetailView(exam: exam);
@@ -69,24 +64,24 @@ class ExamDetailPage extends ConsumerWidget {
   }
 }
 
-/// Phần giao diện chính, luôn có dữ liệu đề.
-class _ExamDetailView extends StatefulWidget {
+/// Đã đổi thành ConsumerStatefulWidget để dùng được ref
+class _ExamDetailView extends ConsumerStatefulWidget {
   const _ExamDetailView({required this.exam});
 
   final ExamItem exam;
 
   @override
-  State<_ExamDetailView> createState() => _ExamDetailViewState();
+  ConsumerState<_ExamDetailView> createState() => _ExamDetailViewState();
 }
 
-class _ExamDetailViewState extends State<_ExamDetailView> {
-  static const _accent = Color(0xFF0B6FA4); // màu nút trong thiết kế
+class _ExamDetailViewState extends ConsumerState<_ExamDetailView> {
+  static const _accent = Color(0xFF0B6FA4);
   static const _grey = Color(0xFF676767);
 
   ExamPlayMode _mode = ExamPlayMode.free;
-
-  /// Số phút đang chọn ở chế độ tính giờ (mặc định là đủ giờ của đề).
   late int _minutes = widget.exam.minutes;
+  
+  bool _starting = false; // Cờ chống bấm 2 lần
 
   void _back() {
     if (context.canPop()) {
@@ -96,16 +91,47 @@ class _ExamDetailViewState extends State<_ExamDetailView> {
     }
   }
 
-  void _start(ExamItem exam) {
-    // TODO: mở màn làm bài, ví dụ:
-    // context.push('/exams/${exam.id}/play',
-    //     extra: (exam: exam, mode: _mode, minutes: _minutes));
-    final text = switch (_mode) {
-      ExamPlayMode.free => 'Luyện tập: không giới hạn thời gian',
-      ExamPlayMode.timed => 'Thi thử: $_minutes phút',
-      ExamPlayMode.fish => 'Bắn cá: sắp có',
-    };
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  // HÀM START MỚI GỌI API
+  Future<void> _start(ExamItem exam) async {
+    if (_starting) return;
+    setState(() => _starting = true);
+
+    // Hiện loading
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+
+    try {
+      final apiMode = switch (_mode) {
+        ExamPlayMode.free => QuizModeApi.practice,
+        ExamPlayMode.timed => QuizModeApi.modExam,
+        ExamPlayMode.fish => QuizModeApi.practice,
+      };
+
+      // Gọi API Backend
+      final attempt = await ref.read(quizPlayRepositoryProvider).start(
+            exam.id,
+            mode: apiMode,
+            minutes: _mode == ExamPlayMode.timed ? _minutes : null,
+          );
+
+      if (!mounted) return;
+      Navigator.of(context).pop(); // Tắt loading
+      
+      // Chuyển sang màn chơi (Cần có route này trong app_router.dart)
+      context.push('/exams/${exam.id}/play', extra: attempt);
+      
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.of(context).pop(); // Tắt loading
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Lỗi: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _starting = false);
+    }
   }
 
   String get _buttonLabel => switch (_mode) {
@@ -136,7 +162,6 @@ class _ExamDetailViewState extends State<_ExamDetailView> {
 
   TextStyle get _panelText => AppTheme.body(size: 12, color: _grey, height: 1.5);
 
-  /// Khung tuỳ chọn bên dưới hàng chế độ, đổi nội dung theo chế độ đang chọn.
   Widget _panel(ExamItem exam) {
     switch (_mode) {
       case ExamPlayMode.free:
@@ -236,14 +261,11 @@ class _ExamDetailViewState extends State<_ExamDetailView> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
           children: [
-            // Nút quay lại
             Align(
               alignment: Alignment.centerLeft,
               child: AppBackButton(fallback: '/exam', onTap: _back),
             ),
             const SizedBox(height: 16),
-
-            // Thẻ đầu: môn, tên đề, đánh giá
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -311,8 +333,6 @@ class _ExamDetailViewState extends State<_ExamDetailView> {
               ),
             ),
             const SizedBox(height: 14),
-
-            // Thông tin nhanh của đề
             Row(
               children: [
                 Expanded(
@@ -333,8 +353,6 @@ class _ExamDetailViewState extends State<_ExamDetailView> {
               ],
             ),
             const SizedBox(height: 24),
-
-            // Chọn chế độ: một hàng 3 ô
             Text(
               'Chế độ làm bài',
               style: AppTheme.heading(
@@ -375,8 +393,6 @@ class _ExamDetailViewState extends State<_ExamDetailView> {
               ],
             ),
             const SizedBox(height: 12),
-
-            // Khung tuỳ chọn đổi theo chế độ (co giãn mượt khi đổi)
             AnimatedSize(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOut,
@@ -392,21 +408,28 @@ class _ExamDetailViewState extends State<_ExamDetailView> {
           child: SizedBox(
             height: 52,
             child: FilledButton(
-              onPressed: () => _start(exam),
+              // Nút này đã gọi hàm _start mới
+              onPressed: _starting ? null : () => _start(exam),
               style: FilledButton.styleFrom(
                 backgroundColor: _accent,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
               ),
-              child: Text(
-                _buttonLabel,
-                style: AppTheme.heading(
-                  size: 16,
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              child: _starting 
+                ? const SizedBox(
+                    width: 24, 
+                    height: 24, 
+                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
+                  )
+                : Text(
+                    _buttonLabel,
+                    style: AppTheme.heading(
+                      size: 16,
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
             ),
           ),
         ),
@@ -415,13 +438,9 @@ class _ExamDetailViewState extends State<_ExamDetailView> {
   }
 }
 
-/// Ô thông tin nhỏ: biểu tượng + nhãn + giá trị.
+// CÁC WIDGET CON GIỮ NGUYÊN
 class _InfoTile extends StatelessWidget {
-  const _InfoTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
+  const _InfoTile({required this.icon, required this.label, required this.value});
 
   final IconData icon;
   final String label;
@@ -446,20 +465,12 @@ class _InfoTile extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: AppTheme.body(
-                    size: 11,
-                    color: const Color(0xFF676767),
-                    height: 1.2,
-                  ),
+                  style: AppTheme.body(size: 11, color: const Color(0xFF676767), height: 1.2),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: AppTheme.heading(
-                    size: 15,
-                    color: Colors.black,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: AppTheme.heading(size: 15, color: Colors.black, fontWeight: FontWeight.w700),
                 ),
               ],
             ),
@@ -470,14 +481,8 @@ class _InfoTile extends StatelessWidget {
   }
 }
 
-/// Ô chọn chế độ: biểu tượng trên, nhãn dưới. Đang chọn thì viền đậm, nền xanh nhạt.
 class _ModeTile extends StatelessWidget {
-  const _ModeTile({
-    required this.selected,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
+  const _ModeTile({required this.selected, required this.icon, required this.label, required this.onTap});
 
   final bool selected;
   final IconData icon;
@@ -509,11 +514,7 @@ class _ModeTile extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  icon,
-                  size: 24,
-                  color: selected ? _accent : const Color(0xFF6B7280),
-                ),
+                Icon(icon, size: 24, color: selected ? _accent : const Color(0xFF6B7280)),
                 const SizedBox(height: 6),
                 Text(
                   label,
@@ -532,7 +533,6 @@ class _ModeTile extends StatelessWidget {
   }
 }
 
-/// Khung nền trắng bo góc chứa phần tuỳ chọn của từng chế độ.
 class _OptionPanel extends StatelessWidget {
   const _OptionPanel({super.key, required this.child, this.color = Colors.white});
 
@@ -554,13 +554,8 @@ class _OptionPanel extends StatelessWidget {
   }
 }
 
-/// Chip chọn số phút.
 class _TimeChip extends StatelessWidget {
-  const _TimeChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+  const _TimeChip({required this.label, required this.selected, required this.onTap});
 
   final String label;
   final bool selected;
@@ -586,9 +581,7 @@ class _TimeChip extends StatelessWidget {
                 size: 12,
                 color: selected ? Colors.white : const Color(0xFF374151),
                 height: 1.2,
-              ).copyWith(
-                fontWeight: selected ? FontWeight.w700 : null,
-              ),
+              ).copyWith(fontWeight: selected ? FontWeight.w700 : null),
             ),
           ),
         ),
@@ -597,7 +590,6 @@ class _TimeChip extends StatelessWidget {
   }
 }
 
-/// Hai con cá và bong bóng nhỏ trang trí cho khung chế độ Bắn cá.
 class _FishPainter extends CustomPainter {
   const _FishPainter();
 
@@ -614,20 +606,14 @@ class _FishPainter extends CustomPainter {
     canvas.drawPath(tail, body);
     canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 32, height: 20), body);
     canvas.drawCircle(const Offset(8, -2), 2.6, Paint()..color = Colors.white);
-    canvas.drawCircle(
-      const Offset(8.8, -2),
-      1.2,
-      Paint()..color = const Color(0xFF111111),
-    );
+    canvas.drawCircle(const Offset(8.8, -2), 1.2, Paint()..color = const Color(0xFF111111));
     canvas.restore();
   }
 
   @override
   void paint(Canvas canvas, Size size) {
-    _fish(canvas, Offset(size.width * 0.55, size.height * 0.45),
-        const Color(0xFF73E1FF), 1.1);
-    _fish(canvas, Offset(size.width * 0.82, size.height * 0.85),
-        const Color(0xFFFFDA72), 0.8);
+    _fish(canvas, Offset(size.width * 0.55, size.height * 0.45), const Color(0xFF73E1FF), 1.1);
+    _fish(canvas, Offset(size.width * 0.82, size.height * 0.85), const Color(0xFFFFDA72), 0.8);
 
     final bubble = Paint()
       ..color = const Color(0xFF7DD3FC)

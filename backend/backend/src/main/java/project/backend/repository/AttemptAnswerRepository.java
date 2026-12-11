@@ -9,7 +9,6 @@ import org.springframework.data.repository.query.Param;
 import project.backend.entity.AttemptAnswer;
 
 public interface AttemptAnswerRepository extends JpaRepository<AttemptAnswer, Long> { // Jpa want to know the primary
-                                                                                      // key
     @Query("""
             select a.attempt.id, count(a.id)
             from AttemptAnswer a
