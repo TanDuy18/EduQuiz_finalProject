@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "framer-motion";
 import { useState, type FormEvent } from "react";
 import iconGoogle from "../../assets/figma/icon-google.png";
 import { useAuth } from "../../hooks/useAuth";
@@ -28,8 +29,6 @@ export default function AppBlurredLoginModal({
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  if (!open) return null;
 
   const handlePasswordLogin = async (e: FormEvent) => {
     e.preventDefault();
@@ -66,26 +65,36 @@ export default function AppBlurredLoginModal({
   };
 
   return (
-    <div
-      className="eq-app-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      onClick={onClose}
-      style={{ alignItems: "center", padding: 20 }}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          width: "100%",
-          maxWidth: 400,
-          background: "var(--eq-bg-surface)",
-          borderRadius: "var(--eq-radius-modal)",
-          padding: "26px 24px 22px",
-          textAlign: "center",
-          boxShadow: "0 20px 50px rgba(19, 44, 74, 0.24)",
-        }}
-      >
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className="eq-app-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          onClick={onClose}
+          style={{ alignItems: "center", padding: 20 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+        >
+          <motion.div
+            onClick={(e) => e.stopPropagation()}
+            initial={{ opacity: 0, y: 14, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.97 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            style={{
+              width: "100%",
+              maxWidth: 400,
+              background: "var(--eq-bg-surface)",
+              borderRadius: "var(--eq-radius-modal)",
+              padding: "26px 24px 22px",
+              textAlign: "center",
+              boxShadow: "0 20px 50px rgba(19, 44, 74, 0.24)",
+            }}
+          >
         <div className="eq-app-brand" style={{ fontSize: 30, marginBottom: 6 }}>
           <span className="eq-app-brand-edu">Edu</span>
           <span className="eq-app-brand-quiz">Quiz</span>
@@ -218,7 +227,9 @@ export default function AppBlurredLoginModal({
         >
           Để sau
         </button>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

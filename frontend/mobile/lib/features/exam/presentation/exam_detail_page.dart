@@ -1,12 +1,15 @@
 import 'package:eduquiz/core/theme/app_theme.dart';
-import 'package:eduquiz/features/home/widgets/home_theme.dart';
 import 'package:eduquiz/core/widgets/app_back_button.dart';
+import 'package:eduquiz/core/widgets/motion_widgets.dart';
+import 'package:eduquiz/features/fishing/presentation/fishing_game_screen.dart';
+import 'package:eduquiz/features/home/widgets/home_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../data/quiz_play_repository.dart';
 import '../data/exams_repository.dart';
+import '../data/quiz_play_repository.dart';
 import '../widgets/exam_card.dart';
+import 'exam_play_page.dart';
 
 enum ExamPlayMode { free, timed, fish }
 
@@ -87,7 +90,7 @@ class _ExamDetailViewState extends ConsumerState<_ExamDetailView> {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go('/exams');
+      context.go('/learn');
     }
   }
 
@@ -119,9 +122,30 @@ class _ExamDetailViewState extends ConsumerState<_ExamDetailView> {
 
       if (!mounted) return;
       Navigator.of(context).pop(); // Tắt loading
-      
-      // Chuyển sang màn chơi (Cần có route này trong app_router.dart)
-      context.push('/exams/${exam.id}/play', extra: attempt);
+
+      if (_mode == ExamPlayMode.fish) {
+        context.push(
+          '/exams/${exam.id}/fishing',
+          extra: FishingGameArgs(
+            attempt: attempt,
+            quizId: exam.id,
+            quizTitle: exam.title,
+            subject: exam.subject,
+          ),
+        );
+      } else {
+        // Chuyển sang màn chơi kèm metadata thật để Result & Report dùng
+        context.push(
+          '/exams/${exam.id}/play',
+          extra: ExamPlayArgs(
+            attempt: attempt,
+            quizId: exam.id,
+            quizTitle: exam.title,
+            subject: exam.subject,
+            startedAt: DateTime.now(),
+          ),
+        );
+      }
       
     } catch (e) {
       if (!mounted) return;
@@ -394,10 +418,13 @@ class _ExamDetailViewState extends ConsumerState<_ExamDetailView> {
             ),
             const SizedBox(height: 12),
             AnimatedSize(
-              duration: const Duration(milliseconds: 200),
+              duration: motionDuration(context, 200),
               curve: Curves.easeOut,
               alignment: Alignment.topCenter,
-              child: _panel(exam),
+              child: AnimatedSwitcher(
+                duration: motionDuration(context, 180),
+                child: _panel(exam),
+              ),
             ),
           ],
         ),
@@ -509,22 +536,28 @@ class _ModeTile extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
-          child: SizedBox(
-            height: 72,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 24, color: selected ? _accent : const Color(0xFF6B7280)),
-                const SizedBox(height: 6),
-                Text(
-                  label,
-                  style: AppTheme.heading(
-                    size: 13,
-                    color: selected ? Colors.black : const Color(0xFF6B7280),
-                    fontWeight: FontWeight.w700,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 72),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 24, color: selected ? _accent : const Color(0xFF6B7280)),
+                  const SizedBox(height: 6),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.heading(
+                      size: 13,
+                      color: selected ? Colors.black : const Color(0xFF6B7280),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

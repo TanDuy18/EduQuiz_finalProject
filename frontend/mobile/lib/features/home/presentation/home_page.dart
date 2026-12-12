@@ -1,13 +1,16 @@
 import 'package:eduquiz/core/theme/app_theme.dart';
+import 'package:eduquiz/core/widgets/motion_widgets.dart';
 import 'package:eduquiz/features/auth/providers/auth_controller.dart';
+import 'package:eduquiz/features/exam/data/exams_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../data/home_repository.dart';
 import '../widgets/bottom_nav.dart';
 import '../widgets/hero_carousel.dart';
 import '../widgets/home_sections.dart';
 import '../widgets/home_theme.dart';
-import '../data/home_repository.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
@@ -17,6 +20,42 @@ class HomePage extends ConsumerWidget {
     final avatar = ref.watch(authControllerProvider).value?.avatarUrl;
     final continueItems =
         ref.watch(continueItemsProvider).value ?? const <ContinueItem>[];
+    final featuredExam = ref
+        .watch(examsProvider((subject: '', keyword: '', page: 0)))
+        .value
+        ?.items
+        .firstOrNull;
+
+    final slides = [
+      HeroSlide(
+        tag: kHeroSlides[0].tag,
+        title: kHeroSlides[0].title,
+        cta: kHeroSlides[0].cta,
+        colors: kHeroSlides[0].colors,
+        tagBg: kHeroSlides[0].tagBg,
+        tagFg: kHeroSlides[0].tagFg,
+        onTap: () => context.go('/learn'),
+      ),
+      HeroSlide(
+        tag: kHeroSlides[1].tag,
+        title: kHeroSlides[1].title,
+        cta: kHeroSlides[1].cta,
+        colors: kHeroSlides[1].colors,
+        tagBg: kHeroSlides[1].tagBg,
+        tagFg: kHeroSlides[1].tagFg,
+        onTap: () => context.go('/history'),
+      ),
+      HeroSlide(
+        tag: kHeroSlides[2].tag,
+        title: kHeroSlides[2].title,
+        cta: kHeroSlides[2].cta,
+        colors: kHeroSlides[2].colors,
+        tagBg: kHeroSlides[2].tagBg,
+        tagFg: kHeroSlides[2].tagFg,
+        onTap: () => context.go('/exam'),
+      ),
+    ];
+
     return Scaffold(
       backgroundColor: kPageBg,
       bottomNavigationBar: AppBottomNav(
@@ -24,52 +63,98 @@ class HomePage extends ConsumerWidget {
         avatarUrl: avatar,
         onTap: (i) {
           if (i != 0) AppBottomNav.goTo(context, i);
-        }, // TODO: chuyển tab (go_router / shell)
+        },
       ),
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          children: [
-            const _Header(),
-            const SizedBox(height: 36),
-            const HeroCarousel(),
-            const SizedBox(height: 8),
-            ModeCards(onPractice: () {}, onExam: () {}),
-            const SizedBox(height: 28),
-            SectionTitle(
-              icon: Icons.format_list_bulleted_rounded,
-              iconColor: const Color(0xFFE8604C),
-              title: 'Danh mục',
-              action: 'Xem tất cả',
-              onAction: () {},
-            ),
-            const SizedBox(height: 12),
-            const CategoryRow(),
-            const SizedBox(height: 28),
-            if (continueItems.isNotEmpty) ...[
+        child: RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(continueItemsProvider);
+            ref.invalidate(examsProvider((subject: '', keyword: '', page: 0)));
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            children: [
+              const _Header(),
+              const SizedBox(height: 24),
+              StaggeredFadeSlide(
+                index: 0,
+                child: HeroCarousel(slides: slides),
+              ),
+              const SizedBox(height: 8),
+              StaggeredFadeSlide(
+                index: 1,
+                child: ModeCards(
+                  onPractice: () => context.go('/learn'),
+                  onExam: () => context.go('/exam'),
+                ),
+              ),
               const SizedBox(height: 28),
-              const SectionTitle(
-                icon: Icons.sync_rounded,
-                iconColor: kInk,
-                title: 'Tiếp tục học',
+              SectionTitle(
+                icon: Icons.format_list_bulleted_rounded,
+                iconColor: const Color(0xFFE8604C),
+                title: 'Danh mục',
+                action: 'Xem tất cả',
+                onAction: () => context.go('/learn'),
               ),
               const SizedBox(height: 12),
-              ContinueList(items: continueItems),
+              CategoryRow(
+                onSelected: (cat) => context.go(
+                  '/learn?subject=${Uri.encodeQueryComponent(cat.label)}',
+                ),
+              ),
+              if (continueItems.isNotEmpty) ...[
+                const SizedBox(height: 28),
+                SectionTitle(
+                  icon: Icons.sync_rounded,
+                  iconColor: kInk,
+                  title: 'Tiếp tục học',
+                  action: 'Lịch sử',
+                  onAction: () => context.go('/history'),
+                ),
+                const SizedBox(height: 12),
+                ContinueList(
+                  items: continueItems,
+                  onTap: (item) {
+                    if (item.quizId != null && item.quizId! > 0) {
+                      context.push('/exams/${item.quizId}');
+                    } else {
+                      context.go('/history');
+                    }
+                  },
+                ),
+              ],
+              const SizedBox(height: 28),
+              SectionTitle(
+                icon: Icons.star_rounded,
+                iconColor: const Color(0xFFFFC107),
+                title: 'Đề thi nổi bật',
+                action: 'Xem thêm',
+                onAction: () => context.go('/exam'),
+              ),
+              const SizedBox(height: 12),
+              if (featuredExam != null)
+                StaggeredFadeSlide(
+                  index: 2,
+                  child: FeaturedQuizCard(
+                    title: featuredExam.title,
+                    meta:
+                        '${featuredExam.subject} · ${featuredExam.questions} câu · ${featuredExam.minutes} phút',
+                    onTap: () => context.push(
+                      '/exams/${featuredExam.id}',
+                      extra: featuredExam,
+                    ),
+                  ),
+                )
+              else
+                FeaturedQuizCard(
+                  title: 'Khám phá kho đề luyện tập',
+                  meta: 'Chọn môn học và bắt đầu làm bài ngay hôm nay',
+                  onTap: () => context.go('/learn'),
+                ),
             ],
-            SectionTitle(
-              icon: Icons.star_rounded,
-              iconColor: const Color(0xFFFFC107),
-              title: 'Đề thi nổi bật',
-              action: 'Xem thêm',
-              onAction: () {},
-            ),
-            const SizedBox(height: 12),
-            const FeaturedQuizCard(
-              title: 'Đề thi thử THPT Quốc gia 2025',
-              meta: 'Toán 12 - 50 câu - 90 phút',
-            ),
-          ],
+          ),
         ),
       ),
     );

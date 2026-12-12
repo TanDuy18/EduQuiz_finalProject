@@ -104,7 +104,7 @@ class _HeroCarouselState extends State<HeroCarousel> {
   Widget build(BuildContext context) {
     final n = widget.slides.length;
     return SizedBox(
-      height: 214,
+      height: 224,
       child: Stack(
         children: [
           PageView.builder(
@@ -197,7 +197,7 @@ class _SlideCard extends StatelessWidget {
               _circle(right: 64, top: 90, size: 52, alpha: 0.15),
               _circle(right: -46, bottom: -14, size: 120, alpha: 0.10),
               Padding(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -212,14 +212,19 @@ class _SlideCard extends StatelessWidget {
                       ),
                       child: Text(
                         slide.tag,
-                        style: AppTheme.heading2(size: 10, color: Color(0xFF0050FF)),
+                        style: AppTheme.heading2(
+                          size: 10,
+                          color: const Color(0xFF0050FF),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 210),
+                      constraints: const BoxConstraints(maxWidth: 220),
                       child: Text(
                         slide.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: AppTheme.heading(
                           size: 16,
                           color: Colors.white,
@@ -227,11 +232,13 @@ class _SlideCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 190),
+                      constraints: const BoxConstraints(maxWidth: 200),
                       child: Text(
                         slide.subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: AppTheme.heading2(
                           size: 10,
                           color: Colors.white,

@@ -4,8 +4,55 @@ import { useUserPreferences } from "../context/UserPreferencesContext";
 import "../styles/web-ui.css";
 
 export default function AdminResponsiveLayout() {
-  const { isRealAdmin, isDemoAdmin, setDemoRoleOverride, storageMode } = useUserPreferences();
+  const { isRealAdmin, isDemoAdmin, effectiveRole, setDemoRoleOverride, storageMode } = useUserPreferences();
   const navigate = useNavigate();
+
+  if (effectiveRole !== "ADMIN") {
+    return (
+      <div className="eq-app-root eq-app-user-theme" style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <div className="eq-app-user-card" style={{ maxWidth: 460, width: "100%", padding: 32, textAlign: "center" }}>
+          <div
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: "var(--eq-radius-full)",
+              background: "var(--eq-status-danger-bg)",
+              color: "var(--eq-status-danger-border)",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              marginBottom: 14,
+            }}
+          >
+            <ShieldCheck size={28} />
+          </div>
+          <h1 style={{ margin: "0 0 8px", fontFamily: "var(--eq-font-heading)", fontSize: 22 }}>
+            Yêu cầu quyền Quản trị viên
+          </h1>
+          <p style={{ margin: "0 0 22px", fontSize: 14, color: "var(--eq-text-muted)", lineHeight: 1.55 }}>
+            Tài khoản hiện tại không có quyền <strong>ADMIN</strong> để truy cập khu vực quản trị. Bạn có thể quay về trang học tập hoặc bật chế độ xem thử cục bộ.
+          </p>
+          <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="eq-app-btn-primary"
+              style={{ background: "var(--eq-primary-action)" }}
+              onClick={() => navigate("/learn")}
+            >
+              Về trang Luyện tập
+            </button>
+            <button
+              type="button"
+              className="eq-app-btn-secondary"
+              onClick={() => setDemoRoleOverride("ADMIN")}
+            >
+              Xem thử Demo Admin
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="eq-app-root" style={{ fontFamily: "var(--eq-font-admin)" }}>

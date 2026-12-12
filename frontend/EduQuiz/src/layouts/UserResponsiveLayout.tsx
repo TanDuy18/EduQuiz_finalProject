@@ -1,9 +1,10 @@
 import { BookOpen, Clock, GraduationCap, Home, PlusCircle, Shield, User } from "lucide-react";
 import { useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import iconBell from "../assets/figma/icon-bell.png";
 import AppBlurredLoginModal from "../components/auth/AppBlurredLoginModal";
 import BottomNav from "../components/common/BottomNav";
+import PageTransition from "../components/common/PageTransition";
 import { useUI } from "../context/UIContext";
 import { useUserPreferences } from "../context/UserPreferencesContext";
 import { useAuth } from "../hooks/useAuth";
@@ -20,7 +21,13 @@ export default function UserResponsiveLayout() {
   } = useUserPreferences();
   const { pushToast } = useUI();
   const navigate = useNavigate();
+  const location = useLocation();
   const [loginOpen, setLoginOpen] = useState(false);
+
+  const isLearnSection =
+    location.pathname.startsWith("/learn") ||
+    location.pathname.startsWith("/exam") ||
+    location.pathname.startsWith("/quiz");
 
   const handleLogout = () => {
     void webAuthBridge.revokeServerSession();
@@ -61,9 +68,12 @@ export default function UserResponsiveLayout() {
             <span className="eq-app-sidebar-label">Trường học</span>
           </NavLink>
 
-          <NavLink to="/exam" className={({ isActive }) => `eq-app-nav-item ${isActive ? "active" : ""}`}>
+          <NavLink
+            to="/learn"
+            className={({ isActive }) => `eq-app-nav-item ${isActive || isLearnSection ? "active" : ""}`}
+          >
             <BookOpen size={20} />
-            <span className="eq-app-sidebar-label">Đề thi</span>
+            <span className="eq-app-sidebar-label">Luyện tập</span>
           </NavLink>
 
           <NavLink to="/history" className={({ isActive }) => `eq-app-nav-item ${isActive ? "active" : ""}`}>
@@ -161,7 +171,9 @@ export default function UserResponsiveLayout() {
           </header>
 
           <main className="eq-app-content">
-            <Outlet />
+            <PageTransition>
+              <Outlet />
+            </PageTransition>
           </main>
         </div>
       </div>

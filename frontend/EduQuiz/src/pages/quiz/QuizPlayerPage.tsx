@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, Bookmark, ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, LogOut, Send } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -7,6 +8,13 @@ import QuestionGridSheet, { QuestionGridContent } from "../../components/quiz/Qu
 import ReportErrorSheet from "../../components/quiz/ReportErrorSheet";
 import { useQuizAttempt } from "../../hooks/useQuizAttempt";
 import type { QuizMode } from "../../types/quiz";
+import { getQuestionTypeLabel } from "../../utils/quizGrading";
+
+const QUESTION_SLIDE_VARIANTS = {
+  enter: (dir: number) => ({ opacity: 0, x: dir >= 0 ? 22 : -22 }),
+  center: { opacity: 1, x: 0 },
+  exit: (dir: number) => ({ opacity: 0, x: dir >= 0 ? -22 : 22 }),
+};
 
 interface QuizPlayerLocationState {
   mode?: QuizMode | "RETRY_WRONG" | "PROCTORED";
@@ -49,14 +57,20 @@ export default function QuizPlayerPage() {
     mode,
     questionIdsFilter,
     onSubmitted: (result) => {
-      navigate(`/quiz/result/${result.attempt.id}`, { replace: true });
+      navigate(`/result/${result.attempt.id}`, { replace: true });
     },
   });
 
+  const [slideDir, setSlideDir] = useState(1);
   const [gridOpen, setGridOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [unansweredOpen, setUnansweredOpen] = useState(false);
+
+  const goToQuestion = (nextIdx: number) => {
+    setSlideDir(nextIdx >= currentIndex ? 1 : -1);
+    setCurrentIndex(nextIdx);
+  };
 
   if (loading) {
     return (
@@ -74,8 +88,8 @@ export default function QuizPlayerPage() {
         <p style={{ margin: "0 0 18px", color: "var(--eq-text-muted)" }}>
           {error ?? "Bộ đề này chưa có câu hỏi nào."}
         </p>
-        <button type="button" className="eq-app-btn-primary" onClick={() => navigate("/exam")}>
-          Quay về Đề thi
+        <button type="button" className="eq-app-btn-primary" onClick={() => navigate("/learn")}>
+          Quay về Luyện tập
         </button>
       </div>
     );
@@ -181,13 +195,21 @@ export default function QuizPlayerPage() {
       <div className="eq-app-detail-grid">
         <section className="eq-app-user-card" style={{ padding: 22 }}>
           {/* Progress Track */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-            <span
-              className="eq-app-badge-pill"
-              style={{ background: "var(--eq-primary-quiz-soft)", color: "var(--eq-primary-quiz)" }}
-            >
-              Câu {currentIndex + 1} / {session.questions.length}
-            </span>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8, gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <span
+                className="eq-app-badge-pill"
+                style={{ background: "var(--eq-primary-quiz-soft)", color: "var(--eq-primary-quiz)" }}
+              >
+                Câu {currentIndex + 1} / {session.questions.length}
+              </span>
+              <span
+                className="eq-app-badge-pill"
+                style={{ background: "var(--eq-bg-user-surface-subtle)", color: "var(--eq-text-muted)" }}
+              >
+                {getQuestionTypeLabel(currentQuestion.type)}
+              </span>
+            </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <button
@@ -243,38 +265,54 @@ export default function QuizPlayerPage() {
               marginBottom: 20,
             }}
           >
-            <div
+            <motion.div
+              animate={{ width: `${progressPct}%` }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
               style={{
                 height: "100%",
-                width: `${progressPct}%`,
                 background: "var(--eq-primary-quiz)",
-                transition: "width 0.2s ease",
               }}
             />
           </div>
 
-          {/* Question Prompt */}
-          <h2
-            style={{
-              margin: "0 0 20px",
-              fontFamily: "var(--eq-font-body)",
-              fontSize: 18,
-              fontWeight: 600,
-              lineHeight: 1.55,
-              color: "var(--eq-text-primary)",
-            }}
-          >
-            {currentQuestion.content}
-          </h2>
+          {/* Animated Question Slide Body */}
+          <div style={{ overflow: "hidden" }}>
+            <AnimatePresence mode="wait" custom={slideDir} initial={false}>
+              <motion.div
+                key={currentQuestion.id}
+                custom={slideDir}
+                variants={QUESTION_SLIDE_VARIANTS}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {/* Question Prompt */}
+                <h2
+                  style={{
+                    margin: "0 0 20px",
+                    fontFamily: "var(--eq-font-body)",
+                    fontSize: 18,
+                    fontWeight: 600,
+                    lineHeight: 1.55,
+                    color: "var(--eq-text-primary)",
+                  }}
+                >
+                  {currentQuestion.content}
+                </h2>
 
-          {/* Answer Options (Anti-leak EXAM mode) */}
-          <AnswerOptionList
-            options={currentQuestion.options}
-            selectedIds={currentAnswer?.selectedOptionIds ?? []}
-            mode="EXAM"
-            disabled={submitting}
-            onSelect={(optId) => void selectOption(currentQuestion.id, optId)}
-          />
+                {/* Answer Options (Anti-leak EXAM mode) */}
+                <AnswerOptionList
+                  options={currentQuestion.options}
+                  selectedIds={currentAnswer?.selectedOptionIds ?? []}
+                  questionType={currentQuestion.type}
+                  mode="EXAM"
+                  disabled={submitting}
+                  onSelect={(optId) => void selectOption(currentQuestion.id, optId)}
+                />
+              </motion.div>
+            </AnimatePresence>
+          </div>
 
           {/* Bottom Prev / Grid / Next Controls */}
           <div
@@ -288,15 +326,17 @@ export default function QuizPlayerPage() {
               borderTop: "1px solid var(--eq-border-user-card)",
             }}
           >
-            <button
+            <motion.button
               type="button"
+              whileHover={currentIndex > 0 ? { x: -2 } : undefined}
+              whileTap={currentIndex > 0 ? { scale: 0.97 } : undefined}
               className="eq-app-btn-secondary"
               disabled={currentIndex === 0}
-              onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+              onClick={() => goToQuestion(Math.max(0, currentIndex - 1))}
             >
               <ChevronLeft size={17} />
               <span>Câu trước</span>
-            </button>
+            </motion.button>
 
             <button
               type="button"
@@ -308,18 +348,22 @@ export default function QuizPlayerPage() {
             </button>
 
             {currentIndex < session.questions.length - 1 ? (
-              <button
+              <motion.button
                 type="button"
+                whileHover={{ x: 2 }}
+                whileTap={{ scale: 0.97 }}
                 className="eq-app-btn-primary"
                 style={{ background: "var(--eq-primary-quiz)" }}
-                onClick={() => setCurrentIndex((i) => Math.min(session.questions.length - 1, i + 1))}
+                onClick={() => goToQuestion(Math.min(session.questions.length - 1, currentIndex + 1))}
               >
                 <span>Câu tiếp</span>
                 <ChevronRight size={17} />
-              </button>
+              </motion.button>
             ) : (
-              <button
+              <motion.button
                 type="button"
+                whileHover={!submitting ? { scale: 1.02 } : undefined}
+                whileTap={!submitting ? { scale: 0.97 } : undefined}
                 className="eq-app-btn-primary"
                 style={{ background: "var(--eq-status-success-border)" }}
                 disabled={submitting}
@@ -327,7 +371,7 @@ export default function QuizPlayerPage() {
               >
                 <Send size={16} />
                 <span>Nộp bài</span>
-              </button>
+              </motion.button>
             )}
           </div>
         </section>
@@ -342,7 +386,7 @@ export default function QuizPlayerPage() {
               questions={session.questions}
               answers={session.answers}
               currentIndex={currentIndex}
-              onJump={setCurrentIndex}
+              onJump={goToQuestion}
             />
           </div>
         </aside>
@@ -355,7 +399,7 @@ export default function QuizPlayerPage() {
         questions={session.questions}
         answers={session.answers}
         currentIndex={currentIndex}
-        onJump={setCurrentIndex}
+        onJump={goToQuestion}
       />
 
       {/* Report Question Error Sheet */}

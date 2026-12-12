@@ -12,6 +12,7 @@ import AdminSecurityPage from "../pages/admin/AdminSecurityPage";
 import AdminSettingsPage from "../pages/admin/AdminSettingsPage";
 import AdminUsersPage from "../pages/admin/AdminUsersPage";
 import AppHomePage from "../pages/app-home/AppHomePage";
+import NotFoundPage from "../pages/common/NotFoundPage";
 import CreateQuizPage from "../pages/creator/CreateQuizPage";
 import MyQuizzesPage from "../pages/creator/MyQuizzesPage";
 import ExamDetailPage from "../pages/exams/ExamDetailPage";
@@ -32,7 +33,6 @@ import ProctoredExamRoomPage from "../pages/school/ProctoredExamRoomPage";
 /**
  * Isolated Web Module Routes mounted under `/*` from `AppRoutes.tsx`.
  * Keeps Landing Page (`/`) and existing AuthContext 100% untouched.
- * All 6 Phases implemented with zero placeholder stubs remaining.
  */
 export default function WebModuleRoutes() {
   return (
@@ -46,15 +46,20 @@ export default function WebModuleRoutes() {
             <Route path="/practice" element={<AppHomePage />} />
             <Route path="/app" element={<AppHomePage />} />
 
+            {/* Practice & Exam Discovery (/learn + legacy /exam, /exams aliases) */}
+            <Route path="/learn" element={<ExamsDiscoveryPage />} />
+            <Route path="/learn/subject/:subjectId" element={<ExamsDiscoveryPage />} />
             <Route path="/exam" element={<ExamsDiscoveryPage />} />
             <Route path="/exams" element={<ExamsDiscoveryPage />} />
             <Route path="/exams/subject/:subjectId" element={<ExamsDiscoveryPage />} />
             <Route path="/exams/detail/:quizId" element={<ExamDetailPage />} />
 
-            {/* Phase 4 — Quiz Core, Creator & History */}
+            {/* Quiz Core, Result, Review, Creator & History */}
             <Route path="/quiz/:quizId" element={<QuizPlayerPage />} />
             <Route path="/quiz/result/:attemptId" element={<QuizResultPage />} />
             <Route path="/quiz/result/:attemptId/review" element={<QuizReviewAnswersPage />} />
+            <Route path="/result/:attemptId" element={<QuizResultPage />} />
+            <Route path="/result/:attemptId/review" element={<QuizReviewAnswersPage />} />
 
             <Route path="/create-quiz" element={<CreateQuizPage />} />
             <Route path="/my-quizzes" element={<MyQuizzesPage />} />
@@ -62,7 +67,7 @@ export default function WebModuleRoutes() {
             <Route path="/history" element={<HistoryListPage />} />
             <Route path="/history/:attemptId" element={<AttemptProgressDetailPage />} />
 
-            {/* Phase 6 — School Assigned Exams, 5-Layer AI Proctoring & Profile */}
+            {/* School Assigned Exams, AI Proctoring & Profile */}
             <Route path="/school" element={<AssignedExamsPage />} />
             <Route path="/school/exam/:assignedExamId/briefing" element={<ExamBriefingPage />} />
             <Route path="/school/exam/:assignedExamId/proctoring-check" element={<AiProctoringCheckPage />} />
@@ -70,9 +75,12 @@ export default function WebModuleRoutes() {
             <Route path="/school/exam/:assignedExamId/submitted/:attemptId" element={<ExamSubmittedPage />} />
 
             <Route path="/profile" element={<ProfilePage />} />
+
+            {/* Proper 404 Not Found inside the Student Shell */}
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
 
-          {/* Phase 5 — Admin Responsive Shell (19 Functional Screens) */}
+          {/* Admin Responsive Shell (Role-guarded inside AdminResponsiveLayout) */}
           <Route path="/admin" element={<AdminResponsiveLayout />}>
             <Route index element={<AdminDashboardPage />} />
             <Route path="users" element={<AdminUsersPage initialTab="USERS" />} />
@@ -85,8 +93,6 @@ export default function WebModuleRoutes() {
             <Route path="security" element={<AdminSecurityPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>
-
-          <Route path="*" element={<Navigate to="/practice" replace />} />
         </Routes>
       </UIProvider>
     </UserPreferencesProvider>

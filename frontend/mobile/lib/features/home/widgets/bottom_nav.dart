@@ -1,3 +1,4 @@
+import 'package:eduquiz/core/widgets/motion_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -87,10 +88,17 @@ class AppBottomNav extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        _icon(i, i == currentIndex),
+                        AnimatedScale(
+                          scale: i == currentIndex ? 1.08 : 1.0,
+                          duration: motionDuration(context, 180),
+                          curve: Curves.easeOutCubic,
+                          child: _icon(i, i == currentIndex),
+                        ),
                         const SizedBox(height: 4),
-                        Container(
-                          width: 18,
+                        AnimatedContainer(
+                          duration: motionDuration(context, 200),
+                          curve: Curves.easeOutCubic,
+                          width: i == currentIndex ? 20 : 0,
                           height: 3,
                           decoration: BoxDecoration(
                             color: i == currentIndex

@@ -126,12 +126,12 @@ class CategoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 72,
+        height: 76,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           clipBehavior: Clip.none,
           itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 12),
+          separatorBuilder: (_, _) => const SizedBox(width: 12),
           itemBuilder: (_, i) {
             final c = items[i];
             return Material(
@@ -141,21 +141,27 @@ class CategoryRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 onTap: () => onSelected?.call(c),
                 child: SizedBox(
-                  width: 66,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(c.icon, size: 28, color: c.iconColor),
-                      const SizedBox(height: 6),
-                      Text(
-                        c.label,
-                        style: AppTheme.heading(
-                          size: 12,
-                          color: kInk,
-                          fontWeight: FontWeight.w600,
+                  width: 72,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(c.icon, size: 26, color: c.iconColor),
+                        const SizedBox(height: 4),
+                        Text(
+                          c.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.heading(
+                            size: 11.5,
+                            color: kInk,
+                            fontWeight: FontWeight.w600,
+                            height: 1.2,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -166,11 +172,20 @@ class CategoryRow extends StatelessWidget {
 }
 
 class ContinueItem {
-  const ContinueItem(this.title, this.answered, this.total, this.lastOpened);
+  const ContinueItem(
+    this.title,
+    this.answered,
+    this.total,
+    this.lastOpened, {
+    this.attemptId,
+    this.quizId,
+  });
   final String title;
   final int answered;
   final int total;
   final String lastOpened;
+  final int? attemptId;
+  final int? quizId;
 }
 
 /// Danh sách thẻ "Tiếp tục học", vuốt ngang, thẻ kế tiếp ló ra bên phải.
@@ -182,97 +197,122 @@ class ContinueList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width * 0.82;
+    final width = (MediaQuery.sizeOf(context).width * 0.82).clamp(240.0, 340.0);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0) const SizedBox(width: 12),
+              _buildContinueCard(items[i], width),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContinueCard(ContinueItem it, double width) {
+    final progress = it.total == 0 ? 0.0 : (it.answered / it.total).clamp(0.0, 1.0);
     return SizedBox(
-      height: 70,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
-        itemBuilder: (_, i) {
-          final it = items[i];
-          final progress = it.total == 0 ? 0.0 : it.answered / it.total;
-          return SizedBox(
-            width: width,
-            child: Material(
-              color: Colors.white,
-              elevation: 1.5,
-              shadowColor: Colors.black26,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-                side: const BorderSide(color: Color(0xFF9AA0AE)),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => onTap?.call(it),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: kIndigo.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
+      width: width,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 76),
+        child: Material(
+          color: Colors.white,
+          elevation: 1.5,
+          shadowColor: Colors.black26,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: const BorderSide(color: Color(0xFF9AA0AE)),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => onTap?.call(it),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: kIndigo.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.description_rounded,
+                      size: 20,
+                      color: kIndigo,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          it.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.heading(
+                            size: 15,
+                            color: kInk,
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                          ),
                         ),
-                        child: const Icon(Icons.description_rounded,
-                            size: 20, color: kIndigo),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        const SizedBox(height: 2),
+                        Text(
+                          'Câu hỏi ${it.answered}/${it.total} - ${it.lastOpened}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.body(
+                            size: 12,
+                            color: kInk,
+                            height: 1.25,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Row(
                           children: [
-                            Text(
-                              it.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTheme.heading(
-                                size: 15,
-                                color: kInk,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Text(
-                              'Câu hỏi ${it.answered}/${it.total} - ${it.lastOpened}',
-                              style: AppTheme.body(size: 12, color: kInk),
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(3),
-                                    child: LinearProgressIndicator(
-                                      value: progress,
-                                      minHeight: 4,
-                                      backgroundColor: const Color(0xFFE3E5EA),
-                                      valueColor: const AlwaysStoppedAnimation(
-                                          kIndigo),
-                                    ),
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(3),
+                                child: LinearProgressIndicator(
+                                  value: progress,
+                                  minHeight: 4,
+                                  backgroundColor: const Color(0xFFE3E5EA),
+                                  valueColor: const AlwaysStoppedAnimation(
+                                    kIndigo,
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '${(progress * 100).round()}%',
-                                  style: AppTheme.body(
-                                      size: 10, color: kIndigo),
-                                ),
-                              ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${(progress * 100).round()}%',
+                              style: AppTheme.body(
+                                size: 10,
+                                color: kIndigo,
+                                height: 1.2,
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }

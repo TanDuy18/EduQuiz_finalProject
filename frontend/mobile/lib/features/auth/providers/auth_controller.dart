@@ -48,7 +48,6 @@ class AuthController extends AsyncNotifier<AuthUser?> {
     required String password,
   }) async {
     state = const AsyncLoading();
-    var cancelled = false;
     state = await AsyncValue.guard(() async {
       final auth = await ref.read(authRepositoryProvider).loginWithPassword(identifier: identifier, password: password);
       return auth.user;

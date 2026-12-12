@@ -1,5 +1,5 @@
 import type { DataSourceTag } from "./pagination";
-import type { QuestionExamDto, QuestionOptionRecord, QuizMode } from "./quiz";
+import type { QuestionExamDto, QuestionOptionRecord, QuestionType, QuizMode } from "./quiz";
 
 export type AttemptStatus = "IN_PROGRESS" | "SUBMITTED" | "EXPIRED";
 
@@ -57,6 +57,7 @@ export interface AttemptReviewItemDto {
   questionId: string;
   orderIndex: number;
   content: string;
+  questionType?: QuestionType;
   options: QuestionOptionRecord[];
   selectedOptionIds: string[];
   isCorrect: boolean;

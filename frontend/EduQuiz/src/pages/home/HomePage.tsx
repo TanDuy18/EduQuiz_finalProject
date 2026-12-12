@@ -1,4 +1,6 @@
 import "./HomePage.css";
+import { useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import {    ArrowRight,
     Search,
     GraduationCap,
@@ -18,6 +20,15 @@ import AboutStage from "../../components/home/AboutStage";
 
 
 export default function HomePage() {
+    const navigate = useNavigate();
+    const [query, setQuery] = useState("");
+
+    const handleSearch = (e: FormEvent) => {
+        e.preventDefault();
+        const trimmed = query.trim();
+        navigate(trimmed ? `/learn?q=${encodeURIComponent(trimmed)}` : "/learn");
+    };
+
     return (
         <>
             <section className="eq-hero">
@@ -36,15 +47,17 @@ export default function HomePage() {
                         tế. Hỗ trợ thi trắc nghiệm.
                     </p>
 
-                    <div className="eq-search">
+                    <form className="eq-search" onSubmit={handleSearch}>
                         <input
                             type="text"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
                             placeholder="Tìm môn học, đề thi, hoặc tìm theo cấp học..."
                         />
-                        <button>
+                        <button type="submit" aria-label="Tìm kiếm đề thi">
                             <Search size={20} color="#ffffff" />
                         </button>
-                    </div>
+                    </form>
 
                     <div className="eq-levels">
                         <LevelCard
@@ -53,6 +66,7 @@ export default function HomePage() {
                             colorClass="green"
                             title="THCS"
                             subtitle="Lớp 6 - 9"
+                            onClick={() => navigate("/learn?level=THCS")}
                         />
                         <LevelCard
                             icon={Album}
@@ -60,6 +74,7 @@ export default function HomePage() {
                             colorClass="violet"
                             title="THPT"
                             subtitle="Lớp 10 - 12"
+                            onClick={() => navigate("/learn?level=THPT")}
                         />
                         <LevelCard
                             icon={Landmark}
@@ -67,6 +82,7 @@ export default function HomePage() {
                             colorClass="blue"
                             title="Đại học"
                             subtitle="Tất cả các ngành"
+                            onClick={() => navigate("/learn?level=UNIVERSITY")}
                         />
                     </div>
                 </div>
@@ -109,7 +125,7 @@ export default function HomePage() {
                         được những mục tiêu lớn hơn.
                     </p>
 
-                    <button className="eq-about-btn">
+                    <button type="button" className="eq-about-btn" onClick={() => navigate("/learn")}>
                         Tìm hiểu thêm
                         <ArrowRight size={16} />
                     </button>

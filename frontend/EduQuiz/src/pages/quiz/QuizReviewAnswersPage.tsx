@@ -1,55 +1,88 @@
-import { ArrowLeft, Flag } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { AlertCircle, ArrowLeft, RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import AnswerOptionList from "../../components/quiz/AnswerOptionList";
-import ReportErrorSheet from "../../components/quiz/ReportErrorSheet";
+import ReviewQuestionList from "../../components/quiz/ReviewQuestionList";
 import { attemptService } from "../../services/attemptService";
 import type { AttemptResultDto } from "../../types/attempt";
 
-type ReviewFilter = "ALL" | "CORRECT" | "WRONG" | "UNANSWERED";
-
-/** Figma `EduQuiz_XemLaiDapAn` (215:4661, 239:800) — Full Answer Key + Explanations + Report */
+/** Full-page Review Answers view (/result/:attemptId/review & /quiz/result/:attemptId/review) */
 export default function QuizReviewAnswersPage() {
   const { attemptId = "" } = useParams<{ attemptId: string }>();
   const navigate = useNavigate();
 
   const [result, setResult] = useState<AttemptResultDto | null>(null);
-  const [filter, setFilter] = useState<ReviewFilter>("ALL");
   const [loading, setLoading] = useState(true);
-  const [reportTarget, setReportTarget] = useState<{ id: string; label: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    void attemptService.getAttemptResult(attemptId).then((res) => {
-      if (!active) return;
-      setResult(res);
-      setLoading(false);
-    });
+
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await attemptService.getAttemptResult(attemptId);
+        if (!active) return;
+        setResult(res);
+      } catch (err) {
+        if (!active) return;
+        setError(
+          err instanceof Error ? err.message : "Không thể tải dữ liệu xem lại đáp án.",
+        );
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void load();
     return () => {
       active = false;
     };
-  }, [attemptId]);
-
-  const filteredItems = useMemo(() => {
-    if (!result) return [];
-    return result.reviewItems.filter((item) => {
-      if (filter === "CORRECT") return item.isCorrect;
-      if (filter === "WRONG") return !item.isCorrect && !item.isUnanswered;
-      if (filter === "UNANSWERED") return item.isUnanswered;
-      return true;
-    });
-  }, [result, filter]);
+  }, [attemptId, reloadNonce]);
 
   if (loading) {
-    return <div className="eq-app-skeleton" style={{ height: 340 }} />;
+    return (
+      <div style={{ maxWidth: 900, margin: "0 auto", display: "flex", flexDirection: "column", gap: 14 }}>
+        <div className="eq-app-skeleton" style={{ height: 76 }} />
+        <div className="eq-app-skeleton" style={{ height: 240 }} />
+        <div className="eq-app-skeleton" style={{ height: 240 }} />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="eq-app-user-card" style={{ maxWidth: 640, margin: "0 auto", padding: 32, textAlign: "center" }}>
+        <AlertCircle size={32} color="var(--eq-status-danger-border)" style={{ marginBottom: 10 }} />
+        <h2 style={{ margin: "0 0 8px" }}>Không thể tải bài làm</h2>
+        <p style={{ margin: "0 0 18px", color: "var(--eq-text-muted)", fontSize: 14 }}>{error}</p>
+        <button
+          type="button"
+          className="eq-app-btn-primary"
+          style={{ background: "var(--eq-primary-action)" }}
+          onClick={() => setReloadNonce((n) => n + 1)}
+        >
+          <RefreshCw size={16} />
+          <span>Thử lại</span>
+        </button>
+      </div>
+    );
   }
 
   if (!result) {
     return (
-      <div className="eq-app-user-card" style={{ padding: 32, textAlign: "center" }}>
-        <h2>Không tìm thấy dữ liệu bài làm</h2>
-        <button type="button" className="eq-app-btn-primary" onClick={() => navigate("/history")}>
+      <div className="eq-app-user-card" style={{ maxWidth: 640, margin: "0 auto", padding: 32, textAlign: "center" }}>
+        <h2 style={{ margin: "0 0 8px" }}>Không tìm thấy dữ liệu bài làm</h2>
+        <p style={{ margin: "0 0 18px", color: "var(--eq-text-muted)", fontSize: 14 }}>
+          Bài làm chưa được nộp hoặc không tồn tại.
+        </p>
+        <button
+          type="button"
+          className="eq-app-btn-primary"
+          style={{ background: "var(--eq-primary-action)" }}
+          onClick={() => navigate("/history")}
+        >
           Quay về Lịch sử
         </button>
       </div>
@@ -75,7 +108,7 @@ export default function QuizReviewAnswersPage() {
             type="button"
             className="eq-app-btn-secondary"
             style={{ height: 36, padding: "0 12px", fontSize: 13 }}
-            onClick={() => navigate(`/quiz/result/${attemptId}`)}
+            onClick={() => navigate(`/result/${attemptId}`)}
           >
             <ArrowLeft size={16} />
             <span>Kết quả</span>
@@ -85,132 +118,13 @@ export default function QuizReviewAnswersPage() {
               Xem giải thích đáp án
             </h1>
             <div style={{ fontSize: 12, color: "var(--eq-text-muted)" }}>
-              {result.attempt.quizTitle} · Điểm {(result.attempt.score ?? 0).toFixed(1)}/10
+              {result.attempt.quizTitle} · Điểm {(result.attempt.score ?? 0).toFixed(1)}/10 · {result.correctCount}/{result.attempt.totalCount} câu đúng
             </div>
           </div>
         </div>
-
-        {/* Filter Pills */}
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {(
-            [
-              { key: "ALL", label: `Tất cả (${result.reviewItems.length})` },
-              { key: "CORRECT", label: `Đúng (${result.correctCount})` },
-              { key: "WRONG", label: `Sai (${result.wrongCount})` },
-              { key: "UNANSWERED", label: `Bỏ trống (${result.unansweredCount})` },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setFilter(tab.key)}
-              style={{
-                border: "none",
-                borderRadius: "var(--eq-radius-full)",
-                padding: "6px 12px",
-                fontSize: 12,
-                fontWeight: 600,
-                background: filter === tab.key ? "var(--eq-primary-quiz)" : "var(--eq-bg-user-surface-subtle)",
-                color: filter === tab.key ? "#fff" : "var(--eq-text-secondary)",
-              }}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
       </div>
 
-      {/* Review Question Cards */}
-      {filteredItems.length === 0 ? (
-        <div className="eq-app-user-card" style={{ padding: 28, textAlign: "center", color: "var(--eq-text-muted)" }}>
-          Không có câu hỏi nào trong nhóm lọc này.
-        </div>
-      ) : (
-        filteredItems.map((item) => {
-          const correctIds = item.options.filter((o) => o.isCorrect).map((o) => o.id);
-          const statusLabel = item.isUnanswered ? "Bỏ trống" : item.isCorrect ? "Chính xác" : "Chưa đúng";
-          const statusBg = item.isUnanswered
-            ? "var(--eq-bg-user-surface-subtle)"
-            : item.isCorrect
-              ? "var(--eq-status-success-bg)"
-              : "var(--eq-status-danger-bg)";
-          const statusColor = item.isUnanswered
-            ? "var(--eq-text-secondary)"
-            : item.isCorrect
-              ? "var(--eq-status-success-text)"
-              : "var(--eq-status-danger-text)";
-
-          return (
-            <article key={item.questionId} className="eq-app-user-card" style={{ padding: 20 }}>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 10,
-                  marginBottom: 12,
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span
-                    className="eq-app-badge-pill"
-                    style={{ background: "var(--eq-primary-quiz-soft)", color: "var(--eq-primary-quiz)" }}
-                  >
-                    Câu {item.orderIndex}
-                  </span>
-                  <span className="eq-app-badge-pill" style={{ background: statusBg, color: statusColor }}>
-                    {statusLabel}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setReportTarget({
-                      id: item.questionId,
-                      label: `Câu ${item.orderIndex} · ${result.attempt.quizTitle}`,
-                    })
-                  }
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 5,
-                    border: "1px solid var(--eq-border-user-card)",
-                    background: "var(--eq-bg-surface)",
-                    borderRadius: "var(--eq-radius-full)",
-                    padding: "4px 10px",
-                    fontSize: 12,
-                    color: "var(--eq-text-muted)",
-                    fontWeight: 600,
-                  }}
-                >
-                  <Flag size={13} />
-                  <span>Báo lỗi</span>
-                </button>
-              </div>
-
-              <h3 style={{ margin: "0 0 14px", fontSize: 16, fontWeight: 600, lineHeight: 1.5 }}>
-                {item.content}
-              </h3>
-
-              <AnswerOptionList
-                options={item.options}
-                selectedIds={item.selectedOptionIds}
-                correctIds={correctIds}
-                explanation={item.explanation}
-                mode="REVIEW"
-              />
-            </article>
-          );
-        })
-      )}
-
-      <ReportErrorSheet
-        open={Boolean(reportTarget)}
-        questionId={reportTarget?.id ?? null}
-        questionLabel={reportTarget?.label}
-        onClose={() => setReportTarget(null)}
-      />
+      <ReviewQuestionList result={result} />
     </div>
   );
 }

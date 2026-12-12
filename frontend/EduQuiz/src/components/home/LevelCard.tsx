@@ -7,6 +7,7 @@ interface LevelCardProps {
     colorClass: "green" | "violet" | "blue";
     title: string;
     subtitle: string;
+    onClick?: () => void;
 }
 export default function LevelCard({
     icon: Icon,
@@ -14,9 +15,21 @@ export default function LevelCard({
     colorClass,
     title,
     subtitle,
+    onClick,
 }: LevelCardProps) {
     return (
-        <div className="eq-level-card">
+        <div
+            className="eq-level-card"
+            role={onClick ? "button" : undefined}
+            tabIndex={onClick ? 0 : undefined}
+            onClick={onClick}
+            onKeyDown={(e) => {
+                if (onClick && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    onClick();
+                }
+            }}
+        >
             <div className={`eq-level-icon ${colorClass}`}>
                 <Icon size={30} color={iconColor} />
             </div>

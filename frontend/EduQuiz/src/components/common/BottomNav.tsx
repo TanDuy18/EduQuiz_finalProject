@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import avatarDefault from "../../assets/figma/avatar-default.png";
 import navClockActive from "../../assets/figma/nav-clock-active.png";
 import navClockInactive from "../../assets/figma/nav-clock-inactive.png";
@@ -15,6 +15,10 @@ interface BottomNavProps {
 
 /** Figma Component Set `BottomNav` (181:313) — 5 tabs */
 export default function BottomNav({ avatarUrl }: BottomNavProps) {
+  const { pathname } = useLocation();
+  const isLearnActive =
+    pathname.startsWith("/learn") || pathname.startsWith("/exam") || pathname.startsWith("/quiz");
+
   return (
     <nav className="eq-app-bottom-nav" aria-label="Điều hướng chính">
       <NavLink
@@ -44,13 +48,13 @@ export default function BottomNav({ avatarUrl }: BottomNavProps) {
       </NavLink>
 
       <NavLink
-        to="/exam"
-        className={({ isActive }) => `eq-app-bnav-btn ${isActive ? "active" : ""}`}
-        aria-label="Đề thi"
+        to="/learn"
+        className={({ isActive }) => `eq-app-bnav-btn ${isActive || isLearnActive ? "active" : ""}`}
+        aria-label="Luyện tập"
       >
         {({ isActive }) => (
           <>
-            <img src={isActive ? navResourcesActive : navResourcesInactive} alt="" width={24} height={24} />
+            <img src={isActive || isLearnActive ? navResourcesActive : navResourcesInactive} alt="" width={24} height={24} />
             <span className="eq-app-bnav-indicator" />
           </>
         )}

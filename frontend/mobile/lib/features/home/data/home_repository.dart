@@ -26,6 +26,8 @@ Future<List<ContinueItem>> continueLearning() async {
         j['answered'] as int,
         j['total'] as int,
         timeAgo(DateTime.parse(j['startedAt'] as String)),
+        attemptId: (j['attemptId'] as num?)?.toInt(),
+        quizId: (j['quizId'] as num?)?.toInt(),
       );
     }).toList();
   }

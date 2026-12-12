@@ -1,6 +1,7 @@
-import { Plus, Search, X } from "lucide-react";
+import { motion } from "framer-motion";
+import { AlertCircle, ChevronLeft, ChevronRight, Plus, RefreshCw, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import iconFilterSettings from "../../assets/figma/icon-filter-settings.png";
 import SegmentedSelector from "../../components/common/SegmentedSelector";
 import SubjectChip from "../../components/common/SubjectChip";
@@ -12,7 +13,9 @@ import { useDebounce } from "../../hooks/useDebounce";
 import { attemptService } from "../../services/attemptService";
 import { quizService } from "../../services/quizService";
 import type { AttemptRecord } from "../../types/attempt";
-import type { Difficulty, QuizRecord, SubjectDto } from "../../types/quiz";
+import type { Difficulty, EducationLevelCode, QuizRecord, SubjectDto } from "../../types/quiz";
+
+const PAGE_SIZE = 10; // Matches Backend QuizService.MAX_PAGE_SIZE = 10
 
 const DIFFICULTY_OPTIONS: { label: string; value: Difficulty | "ALL" }[] = [
   { label: "Tất cả", value: "ALL" },
@@ -21,27 +24,47 @@ const DIFFICULTY_OPTIONS: { label: string; value: Difficulty | "ALL" }[] = [
   { label: "Khó", value: "HARD" },
 ];
 
+const LEVEL_OPTIONS: { label: string; value: EducationLevelCode | "ALL" }[] = [
+  { label: "Tất cả cấp", value: "ALL" },
+  { label: "THCS", value: "THCS" },
+  { label: "THPT", value: "THPT" },
+  { label: "Đại học", value: "UNIVERSITY" },
+];
+
+function parseLevelParam(raw: string | null): EducationLevelCode | "ALL" | null {
+  if (raw === "THCS" || raw === "THPT" || raw === "UNIVERSITY" || raw === "ALL") return raw;
+  return null;
+}
+
 /**
- * Unified Responsive Exam Discovery
- * Covers Figma `iPhone Air 14` (167:176), `EduQuiz_Toan/VatLy/HoaHoc/NguVan` (189:631..966),
- * and `EduQuiz_KetQuaLoc` (324:3768).
+ * Unified Responsive Practice & Exam Discovery Page (/learn, /exam, /exams).
+ * Connects live GET /api/v1/quizzes (search, subject, pagination) with level filter, loading, empty & error states.
  */
 export default function ExamsDiscoveryPage() {
   const { subjectId: routeSubjectId } = useParams<{ subjectId?: string }>();
   const [searchParams] = useSearchParams();
-  const { selectedLevel } = useUserPreferences();
+  const location = useLocation();
+  const { selectedLevel, setSelectedLevel } = useUserPreferences();
   const navigate = useNavigate();
 
   const initialSubject = routeSubjectId || searchParams.get("subject");
   const initialPopular = searchParams.get("popular") === "true";
+  const initialQuery = searchParams.get("q") ?? "";
+  const initialLevel = parseLevelParam(searchParams.get("level")) ?? selectedLevel;
 
   const [allSubjects, setAllSubjects] = useState<SubjectDto[]>([]);
   const [quizzes, setQuizzes] = useState<QuizRecord[]>([]);
   const [inProgress, setInProgress] = useState<AttemptRecord[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [searchInput, setSearchInput] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [searchInput, setSearchInput] = useState(initialQuery);
   const debouncedSearch = useDebounce(searchInput, 300);
 
+  const [levelFilter, setLevelFilter] = useState<EducationLevelCode | "ALL">(initialLevel);
   const [filter, setFilter] = useState<ExamFilterState>(() => ({
     subjectIds: initialSubject ? [initialSubject] : [],
     examType: initialPopular ? "POPULAR" : "ALL",
@@ -51,19 +74,44 @@ export default function ExamsDiscoveryPage() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  // Sync URL subject change when navigating from Home categories
+  // Keep query params synchronized when arriving from Home / Category links
+  const paramSub = routeSubjectId || searchParams.get("subject");
+  const paramQ = searchParams.get("q");
+  const paramLevel = parseLevelParam(searchParams.get("level"));
+
   useEffect(() => {
-    const paramSub = routeSubjectId || searchParams.get("subject");
-    if (paramSub) {
-      setFilter((prev) => ({ ...prev, subjectIds: [paramSub] }));
-    }
-  }, [routeSubjectId, searchParams]);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (paramSub) {
+        setFilter((prev) => ({ ...prev, subjectIds: [paramSub] }));
+        setPage(1);
+      }
+      if (paramQ !== null) {
+        setSearchInput(paramQ);
+        setPage(1);
+      }
+      if (paramLevel) {
+        setLevelFilter(paramLevel);
+        if (paramLevel !== "ALL") setSelectedLevel(paramLevel);
+        setPage(1);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [paramSub, paramQ, paramLevel, setSelectedLevel]);
 
   useEffect(() => {
     let active = true;
-    void quizService.getSubjects().then((list) => {
-      if (active) setAllSubjects(list);
-    });
+    void quizService
+      .getSubjects()
+      .then((list) => {
+        if (active) setAllSubjects(list);
+      })
+      .catch(() => {
+        // Subject catalog fallback handled gracefully
+      });
     return () => {
       active = false;
     };
@@ -71,39 +119,53 @@ export default function ExamsDiscoveryPage() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
 
-    const onlyPopular = filter.examType === "POPULAR" ? true : undefined;
-    const topicTag =
-      filter.examType === "MOCK"
-        ? "Đề thi thử"
-        : filter.examType === "TOPIC"
-          ? "Chuyên đề"
-          : undefined;
+    const load = async () => {
+      setLoading(true);
+      setError(null);
 
-    void Promise.all([
-      quizService.getQuizzes({
-        page: 1,
-        size: 50,
-        search: debouncedSearch,
-        levelCode: filter.subjectIds.length === 0 ? selectedLevel : undefined,
-        subjectIds: filter.subjectIds.length > 0 ? filter.subjectIds : undefined,
-        difficulty: filter.difficulty === "ALL" ? undefined : filter.difficulty,
-        onlyPopular,
-        topicTag,
-      }),
-      attemptService.getInProgressAttempts(),
-    ]).then(([res, attempts]) => {
-      if (!active) return;
-      setQuizzes(res.items);
-      setInProgress(attempts);
-      setLoading(false);
-    });
+      const onlyPopular = filter.examType === "POPULAR" ? true : undefined;
+      const topicTag =
+        filter.examType === "MOCK"
+          ? "Đề thi thử"
+          : filter.examType === "TOPIC"
+            ? "Chuyên đề"
+            : undefined;
 
+      try {
+        const [res, attempts] = await Promise.all([
+          quizService.getQuizzes({
+            page,
+            size: PAGE_SIZE,
+            search: debouncedSearch,
+            levelCode: levelFilter === "ALL" ? undefined : levelFilter,
+            subjectIds: filter.subjectIds.length > 0 ? filter.subjectIds : undefined,
+            difficulty: filter.difficulty === "ALL" ? undefined : filter.difficulty,
+            onlyPopular,
+            topicTag,
+          }),
+          attemptService.getInProgressAttempts().catch(() => [] as AttemptRecord[]),
+        ]);
+        if (!active) return;
+        setQuizzes(res.items);
+        setTotalPages(Math.max(1, res.totalPages));
+        setTotalElements(res.totalElements);
+        setInProgress(attempts);
+      } catch (err) {
+        if (!active) return;
+        setError(
+          err instanceof Error ? err.message : "Không thể tải danh sách đề thi. Vui lòng thử lại.",
+        );
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void load();
     return () => {
       active = false;
     };
-  }, [debouncedSearch, selectedLevel, filter]);
+  }, [debouncedSearch, levelFilter, filter, page, reloadNonce]);
 
   const progressByQuizId = useMemo(() => {
     const map = new Map<string, number>();
@@ -114,14 +176,17 @@ export default function ExamsDiscoveryPage() {
     return map;
   }, [inProgress]);
 
+  const effectiveLevelForChips = levelFilter === "ALL" ? selectedLevel : levelFilter;
   const quickSubjects = useMemo(() => {
-    if (selectedLevel === "UNIVERSITY") {
-      return allSubjects.filter(
-        (s) => s.levelCode === "UNIVERSITY" || s.id === "sub_chemistry" || s.id === "sub_physics",
-      ).slice(0, 6);
+    if (effectiveLevelForChips === "UNIVERSITY") {
+      return allSubjects
+        .filter(
+          (s) => s.levelCode === "UNIVERSITY" || s.id === "sub_chemistry" || s.id === "sub_physics",
+        )
+        .slice(0, 6);
     }
     return allSubjects.filter((s) => s.levelCode === "THPT").slice(0, 6);
-  }, [allSubjects, selectedLevel]);
+  }, [allSubjects, effectiveLevelForChips]);
 
   const selectedSubjects = useMemo(
     () => allSubjects.filter((s) => filter.subjectIds.includes(s.id)),
@@ -132,12 +197,26 @@ export default function ExamsDiscoveryPage() {
     filter.subjectIds.length > 0 ||
     filter.examType !== "ALL" ||
     filter.difficulty !== "ALL" ||
+    levelFilter !== "ALL" ||
     debouncedSearch.trim().length > 0;
 
+  const isLearnRoute = location.pathname.startsWith("/learn");
   const pageHeading =
-    selectedSubjects.length === 1 ? `Đề thi ${selectedSubjects[0].name}` : "Đề thi";
+    selectedSubjects.length === 1
+      ? `${isLearnRoute ? "Luyện tập" : "Đề thi"} ${selectedSubjects[0].name}`
+      : isLearnRoute
+        ? "Luyện tập"
+        : "Đề thi";
+
+  const activeLevelLabel =
+    levelFilter === "ALL"
+      ? "tất cả cấp học"
+      : levelFilter === "UNIVERSITY"
+        ? "Đại học"
+        : levelFilter;
 
   const toggleQuickSubject = (id: string) => {
+    setPage(1);
     setFilter((prev) => ({
       ...prev,
       subjectIds: prev.subjectIds.includes(id)
@@ -148,7 +227,15 @@ export default function ExamsDiscoveryPage() {
 
   const resetAllFilters = () => {
     setSearchInput("");
+    setLevelFilter("ALL");
+    setPage(1);
     setFilter({ subjectIds: [], examType: "ALL", difficulty: "ALL" });
+  };
+
+  const handleSelectLevel = (next: EducationLevelCode | "ALL") => {
+    setLevelFilter(next);
+    if (next !== "ALL") setSelectedLevel(next);
+    setPage(1);
   };
 
   return (
@@ -178,7 +265,7 @@ export default function ExamsDiscoveryPage() {
             {pageHeading}
           </h1>
           <p style={{ margin: "4px 0 0", fontSize: 15, color: "var(--eq-text-body-dark)" }}>
-            Chọn đề phù hợp với trình độ {selectedLevel === "UNIVERSITY" ? "Đại học" : selectedLevel}
+            Chọn đề phù hợp cho {activeLevelLabel} · {totalElements} đề khả dụng
           </p>
         </div>
 
@@ -214,20 +301,26 @@ export default function ExamsDiscoveryPage() {
       </div>
 
       {/* Search + Mobile Filter Trigger */}
-      <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+      <div style={{ display: "flex", gap: 10, marginBottom: 14 }}>
         <div className="eq-app-search-box" style={{ flex: 1 }}>
           <Search size={19} color="var(--eq-text-muted)" />
           <input
             type="text"
             value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
+            onChange={(e) => {
+              setSearchInput(e.target.value);
+              setPage(1);
+            }}
             placeholder="Tìm kiếm đề thi, môn học, chuyên đề..."
           />
           {searchInput && (
             <button
               type="button"
               aria-label="Xóa từ khóa"
-              onClick={() => setSearchInput("")}
+              onClick={() => {
+                setSearchInput("");
+                setPage(1);
+              }}
               style={{ border: "none", background: "transparent", color: "var(--eq-text-muted)", padding: 4 }}
             >
               <X size={16} />
@@ -256,12 +349,42 @@ export default function ExamsDiscoveryPage() {
         </button>
       </div>
 
-      {/* Horizontal Subject Chips Row (Figma 174:209..235) */}
+      {/* Education Level Pills */}
+      <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 8, marginBottom: 6 }}>
+        {LEVEL_OPTIONS.map((lv) => {
+          const active = levelFilter === lv.value;
+          return (
+            <button
+              key={lv.value}
+              type="button"
+              onClick={() => handleSelectLevel(lv.value)}
+              style={{
+                border: active ? "none" : "1px solid var(--eq-border-user-card)",
+                borderRadius: "var(--eq-radius-full)",
+                padding: "6px 14px",
+                fontSize: 12,
+                fontWeight: 600,
+                whiteSpace: "nowrap",
+                background: active ? "var(--eq-primary-admin)" : "var(--eq-bg-surface)",
+                color: active ? "#fff" : "var(--eq-text-secondary)",
+                transition: "background-color 0.15s ease, color 0.15s ease",
+              }}
+            >
+              {lv.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Horizontal Subject Chips Row */}
       <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 10, marginBottom: 14 }}>
         <SubjectChip
-          label="Tất cả"
+          label="Tất cả môn"
           selected={filter.subjectIds.length === 0}
-          onClick={() => setFilter((prev) => ({ ...prev, subjectIds: [] }))}
+          onClick={() => {
+            setPage(1);
+            setFilter((prev) => ({ ...prev, subjectIds: [] }));
+          }}
         />
         {quickSubjects.map((sub) => (
           <SubjectChip
@@ -275,7 +398,7 @@ export default function ExamsDiscoveryPage() {
         <SubjectChip label="+ Môn khác" tone="other" onClick={() => setPickerOpen(true)} />
       </div>
 
-      {/* Active Filter Tags (Figma EduQuiz_KetQuaLoc 324:3768) */}
+      {/* Active Filter Tags */}
       {hasActiveFilters && (
         <div
           style={{
@@ -290,19 +413,42 @@ export default function ExamsDiscoveryPage() {
           }}
         >
           <span style={{ fontSize: 12, fontWeight: 600, color: "var(--eq-text-secondary)" }}>
-            Đang lọc ({quizzes.length} đề):
+            Đang lọc ({totalElements} đề):
           </span>
+
+          {levelFilter !== "ALL" && (
+            <button
+              type="button"
+              onClick={() => handleSelectLevel("ALL")}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                border: "none",
+                borderRadius: 99,
+                padding: "4px 10px",
+                background: "#fff",
+                color: "var(--eq-primary-action)",
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              <span>Cấp: {levelFilter === "UNIVERSITY" ? "Đại học" : levelFilter}</span>
+              <X size={13} />
+            </button>
+          )}
 
           {selectedSubjects.map((s) => (
             <button
               key={s.id}
               type="button"
-              onClick={() =>
+              onClick={() => {
+                setPage(1);
                 setFilter((prev) => ({
                   ...prev,
                   subjectIds: prev.subjectIds.filter((id) => id !== s.id),
-                }))
-              }
+                }));
+              }}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -324,7 +470,10 @@ export default function ExamsDiscoveryPage() {
           {filter.examType !== "ALL" && (
             <button
               type="button"
-              onClick={() => setFilter((prev) => ({ ...prev, examType: "ALL" }))}
+              onClick={() => {
+                setPage(1);
+                setFilter((prev) => ({ ...prev, examType: "ALL" }));
+              }}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -352,7 +501,10 @@ export default function ExamsDiscoveryPage() {
           {filter.difficulty !== "ALL" && (
             <button
               type="button"
-              onClick={() => setFilter((prev) => ({ ...prev, difficulty: "ALL" }))}
+              onClick={() => {
+                setPage(1);
+                setFilter((prev) => ({ ...prev, difficulty: "ALL" }));
+              }}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -427,7 +579,10 @@ export default function ExamsDiscoveryPage() {
                   <button
                     key={item.key}
                     type="button"
-                    onClick={() => setFilter((prev) => ({ ...prev, examType: item.key }))}
+                    onClick={() => {
+                      setPage(1);
+                      setFilter((prev) => ({ ...prev, examType: item.key }));
+                    }}
                     style={{
                       textAlign: "left",
                       padding: "8px 12px",
@@ -451,7 +606,10 @@ export default function ExamsDiscoveryPage() {
                 ariaLabel="Độ khó"
                 options={DIFFICULTY_OPTIONS}
                 value={filter.difficulty}
-                onChange={(difficulty) => setFilter((prev) => ({ ...prev, difficulty }))}
+                onChange={(difficulty) => {
+                  setPage(1);
+                  setFilter((prev) => ({ ...prev, difficulty }));
+                }}
               />
             </div>
 
@@ -469,16 +627,33 @@ export default function ExamsDiscoveryPage() {
         <div>
           {loading ? (
             <div className="eq-app-exams-grid">
-              {Array.from({ length: 4 }).map((_, i) => (
+              {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="eq-app-skeleton" style={{ height: 112 }} />
               ))}
             </div>
+          ) : error ? (
+            <div className="eq-app-user-card" style={{ padding: "36px 24px", textAlign: "center" }}>
+              <AlertCircle size={32} color="var(--eq-status-danger-border)" style={{ marginBottom: 10 }} />
+              <h3 style={{ margin: "0 0 8px", fontFamily: "var(--eq-font-heading)", fontSize: 18 }}>
+                Không thể tải danh sách đề thi
+              </h3>
+              <p style={{ margin: "0 0 18px", fontSize: 14, color: "var(--eq-text-muted)" }}>
+                {error}
+              </p>
+              <button
+                type="button"
+                className="eq-app-btn-primary"
+                style={{ background: "var(--eq-primary-action)" }}
+                onClick={() => setReloadNonce((n) => n + 1)}
+              >
+                <RefreshCw size={16} />
+                <span>Thử tải lại</span>
+              </button>
+            </div>
           ) : quizzes.length === 0 ? (
             <div
+              className="eq-app-user-card"
               style={{
-                background: "var(--eq-bg-surface)",
-                border: "1px solid var(--eq-border-default)",
-                borderRadius: "var(--eq-radius-card)",
                 padding: "40px 24px",
                 textAlign: "center",
               }}
@@ -487,7 +662,7 @@ export default function ExamsDiscoveryPage() {
                 Không tìm thấy đề thi phù hợp
               </h3>
               <p style={{ margin: "0 0 18px", fontSize: 14, color: "var(--eq-text-muted)" }}>
-                Hãy thử đổi môn học, giảm điều kiện lọc hoặc tự tạo một bộ đề mới.
+                Hãy thử đổi môn học, cấp học, giảm điều kiện lọc hoặc tự tạo một bộ đề mới.
               </p>
               <button
                 type="button"
@@ -499,15 +674,64 @@ export default function ExamsDiscoveryPage() {
               </button>
             </div>
           ) : (
-            <div className="eq-app-exams-grid">
-              {quizzes.map((quiz) => (
-                <ExamCard
-                  key={quiz.id}
-                  quiz={quiz}
-                  progressPercent={progressByQuizId.get(quiz.id)}
-                />
-              ))}
-            </div>
+            <>
+              <div className="eq-app-exams-grid">
+                {quizzes.map((quiz, idx) => (
+                  <motion.div
+                    key={quiz.id}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2, delay: Math.min(idx * 0.03, 0.24) }}
+                  >
+                    <ExamCard
+                      quiz={quiz}
+                      progressPercent={progressByQuizId.get(quiz.id)}
+                    />
+                  </motion.div>
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <nav
+                  aria-label="Phân trang đề thi"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    marginTop: 22,
+                    paddingTop: 14,
+                    borderTop: "1px solid var(--eq-border-user-card)",
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="eq-app-btn-secondary"
+                    style={{ height: 38, padding: "0 14px", fontSize: 13 }}
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft size={16} />
+                    <span>Trang trước</span>
+                  </button>
+
+                  <span style={{ fontSize: 13, fontWeight: 600, color: "var(--eq-text-secondary)" }}>
+                    Trang {page} / {totalPages}
+                  </span>
+
+                  <button
+                    type="button"
+                    className="eq-app-btn-secondary"
+                    style={{ height: 38, padding: "0 14px", fontSize: 13 }}
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    <span>Trang sau</span>
+                    <ChevronRight size={16} />
+                  </button>
+                </nav>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -516,7 +740,10 @@ export default function ExamsDiscoveryPage() {
         open={filterOpen}
         subjects={allSubjects}
         value={filter}
-        onApply={setFilter}
+        onApply={(next) => {
+          setPage(1);
+          setFilter(next);
+        }}
         onOpenAllSubjects={() => setPickerOpen(true)}
         onClose={() => setFilterOpen(false)}
       />
@@ -525,7 +752,10 @@ export default function ExamsDiscoveryPage() {
         open={pickerOpen}
         subjects={allSubjects}
         selectedIds={filter.subjectIds}
-        onApply={(subjectIds) => setFilter((prev) => ({ ...prev, subjectIds }))}
+        onApply={(subjectIds) => {
+          setPage(1);
+          setFilter((prev) => ({ ...prev, subjectIds }));
+        }}
         onClose={() => setPickerOpen(false)}
       />
     </div>
